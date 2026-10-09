@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -16,6 +17,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.window.ApplicationScope
+import chat.schildi.revenge.config.ScAppProfile
 import chat.schildi.revenge.model.GlobalUnreadCountsSource
 import chat.schildi.revenge.model.spaces.SpaceAggregationDataSource
 import chat.schildi.theme.scExposures
@@ -67,6 +69,11 @@ fun ApplicationScope.TrayIcon(
         },
         tooltip = stringResource(Res.string.app_title_full)
     ) {
+        if (!ScAppProfile.isDefaultProfile) {
+            ScAppProfile.name?.let {
+                Item(label = "[$it]", isEnabled = false) {}
+            }
+        }
         if (isMinimized) {
             Item(label = titleShow) {
                 setMinimized(false)
@@ -92,13 +99,20 @@ class IconWithBadgePainter(
 ) : Painter() {
     override val intrinsicSize = Size.Unspecified //IntSize(icon.width, icon.height).toSize()
 
+    private fun appProfileColorFilter() = ScAppProfile.name?.let { profileName ->
+        ColorFilter.tint(
+            Color.hsv(profileName.hashCode().mod(360).toFloat(), 0.7f, 0.9f)
+        )
+    }
+
     override fun DrawScope.onDraw() {
         drawImage(
             image = icon,
             srcOffset = IntOffset.Zero,
             srcSize = IntSize(icon.width, icon.height),
             dstOffset = IntOffset.Zero,
-            dstSize = IntSize(size.width.toInt(), size.height.toInt())
+            dstSize = IntSize(size.width.toInt(), size.height.toInt()),
+            colorFilter = appProfileColorFilter(),
         )
         if (unreadCount > 0) {
             // Draw badge circle

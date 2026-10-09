@@ -1,7 +1,7 @@
 package chat.schildi.revenge
 
-import androidx.compose.ui.ExperimentalComposeUiApi
 import chat.schildi.revenge.actions.checkArguments
+import chat.schildi.revenge.config.ScAppProfile
 import chat.schildi.revenge.config.keybindings.Action
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.platformLogWriter
@@ -19,8 +19,10 @@ import kotlinx.coroutines.Dispatchers
 import java.awt.Toolkit
 import kotlin.system.exitProcess
 
-@OptIn(ExperimentalComposeUiApi::class)
 fun main(args: Array<String>) {
+
+    resolveAppProfile(args)
+
     Logger.setLogWriters(
         platformLogWriter(RevengeLogFormatter),
         createAppFileLogWriter(),
@@ -33,11 +35,42 @@ fun main(args: Array<String>) {
     }
     logProcessStarted()
 
+    ScAppProfile.name?.let { profile ->
+        Logger.withTag("main").i("Launching with profile: $profile")
+    }
+
     MainCommand().main(args)
+}
+
+private fun resolveAppProfile(args: Array<String>) {
+    var profile: String? = null
+    for (i in args.indices) {
+        val arg = args[i]
+        val name = when {
+            arg == "--profile" && i + 1 < args.size -> args[i + 1]
+            arg.startsWith("--profile=") -> arg.substringAfter('=')
+            else -> null
+        }
+        if (name != null) {
+            profile = name
+            break
+        }
+    }
+    if (profile != null) {
+        if (!ScAppProfile.isValid(profile)) {
+            System.err.println(
+                "Invalid --profile name '$profile'. " +
+                    "Allowed: start with a letter or digit, then letters, digits, '.', '_' or '-', max 64 characters."
+            )
+            exitProcess(2)
+        }
+        ScAppProfile.name = profile
+    }
 }
 
 class MainCommand : CliktCommand("schildi-revenge") {
     val startInTray by option(help = "Start the application minimized").flag()
+    val profile by option("--profile", help = "Launch as a separate instance with separate persistent storage and IPC")
     val command by argument("exec", help = "Send command to already running instance").multiple()
     init {
         context {

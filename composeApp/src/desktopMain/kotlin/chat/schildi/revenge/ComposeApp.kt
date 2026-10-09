@@ -30,6 +30,7 @@ import chat.schildi.revenge.compose.components.LocalWindowDiagnostics
 import chat.schildi.revenge.compose.components.WindowDiagnostics
 import chat.schildi.revenge.compose.components.rememberScaledDensity
 import chat.schildi.revenge.compose.media.LocalImageLoaderHolder
+import chat.schildi.revenge.config.ScAppProfile
 import chat.schildi.revenge.dbus.TrayWatcher
 import chat.schildi.revenge.model.verification.RevengeDeviceVerificationProvider
 import chat.schildi.revenge.notification.SyncingNotificationProcessor
@@ -112,7 +113,11 @@ object ComposeApp {
                                 onCloseRequest = {
                                     UiState.closeWindow(windowState.windowId)
                                 },
-                                title = title,
+                                title = if (ScAppProfile.isDefaultProfile) {
+                                    title
+                                } else {
+                                    "[${ScAppProfile.name}] $title"
+                                },
                                 icon = painterResource(Res.drawable.ic_launcher),
                                 onPreviewKeyEvent = {
                                     keyHandler.onPreviewKeyEvent(it, isVirtual = false)
