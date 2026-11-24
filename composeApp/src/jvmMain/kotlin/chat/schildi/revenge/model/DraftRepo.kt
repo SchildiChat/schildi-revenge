@@ -1,19 +1,20 @@
 package chat.schildi.revenge.model
 
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.SpanStyle
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.input.TextFieldValue
-import chat.schildi.matrixsdk.ImagePackImageSource
-import chat.schildi.matrixsdk.ImagePackImageWithRawInfo
 import chat.schildi.lib.preferences.ComposerFormat
 import chat.schildi.revenge.model.conversation.ConversationPermissions
-import chat.schildi.revenge.util.escapeHtml
 import co.touchlab.kermit.Logger
+import com.beeper.android.messageformat.composer.MatrixMarkdownTextFieldState
+import com.beeper.android.messageformat.markdown.MarkdownFeature
+import com.beeper.android.messageformat.markdown.MatrixFormattedMessageDraft
+import com.beeper.android.messageformat.markdown.MatrixInlineEntity
+import com.beeper.android.messageformat.markdown.MatrixMarkdownContent
+import com.beeper.android.messageformat.markdown.MatrixMarkdownParser
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.core.ThreadId
+import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.media.AudioInfo
 import io.element.android.libraries.matrix.api.media.FileInfo
 import io.element.android.libraries.matrix.api.media.ImageInfo
@@ -22,24 +23,22 @@ import io.element.android.libraries.matrix.api.room.IntentionalMention
 import io.element.android.libraries.matrix.api.timeline.InMemoryMediaThumbnail
 import io.element.android.libraries.matrix.api.timeline.item.event.EventOrTransactionId
 import io.element.android.libraries.matrix.api.timeline.item.event.InReplyTo
-import io.ktor.http.encodeURLPath
-import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
-import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
-import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toPersistentMap
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import java.io.File
-import kotlin.concurrent.atomics.AtomicReference
-import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
 data class DraftKey(
     val sessionId: SessionId,
@@ -116,62 +115,6 @@ sealed interface Attachment {
     ) : VisualAttachment
 }
 
-sealed interface DraftSpan {
-    val start: Int
-    val end: Int
-    val range: IntRange
-        get() = IntRange(start, end-1)
-    val textRange: TextRange
-        get() = TextRange(start, end)
-    fun withAdjustedRange(start: Int, end: Int): DraftSpan
-    fun formatContentToHtml(content: String): String
-    fun formatContentToPlaintext(content: String): String = content
-    fun draftStyle(theme: DraftTheme): SpanStyle
-}
-
-data class DraftMention(
-    override val start: Int,
-    override val end: Int,
-    val mention: IntentionalMention,
-) : DraftSpan {
-    override fun withAdjustedRange(start: Int, end: Int) = copy(start = start, end = end)
-    override fun formatContentToHtml(content: String): String = when (mention) {
-        IntentionalMention.Room -> "@room"
-        is IntentionalMention.User -> {
-            "<a href=\"https://matrix.to/#/${mention.userId.value.encodeURLPath()}\">${content.escapeHtml()}</a>"
-        }
-    }
-    override fun formatContentToPlaintext(content: String) = when (mention) {
-        IntentionalMention.Room -> "@room"
-        is IntentionalMention.User -> mention.userId.value
-    }
-    override fun draftStyle(theme: DraftTheme): SpanStyle = SpanStyle(color = theme.mentionSpanColor)
-}
-
-data class DraftCustomEmote(
-    override val start: Int,
-    override val end: Int,
-    val shortcode: String,
-    val image: ImagePackImageWithRawInfo,
-    val source: ImagePackImageSource,
-) : DraftSpan {
-    override fun withAdjustedRange(start: Int, end: Int) = copy(start = start, end = end)
-    override fun formatContentToHtml(content: String) = buildString {
-        append("<img data-mx-emoticon height=\"32\" src=\"")
-        append(image.url)
-        append("\" title=\"")
-        append(shortcode)
-        append("\"")
-        if (image.body != null) {
-            append(" alt=\"")
-            append(image.body)
-            append("\"")
-        }
-        append(" />")
-    }
-    override fun draftStyle(theme: DraftTheme): SpanStyle = SpanStyle(color = theme.customEmoteSpanColor)
-}
-
 sealed interface ComposerState {
     fun isEmpty(): Boolean
 
@@ -184,51 +127,65 @@ sealed interface ComposerState {
     }
 }
 
-data class DraftValue(
+data class DraftAuxState(
     val type: DraftType = DraftType.TEXT,
-    val preferredFormat: ComposerFormat = ComposerFormat.MARKDOWN,
-    val textFieldValue: TextFieldValue = TextFieldValue(""),
-    val spans: ImmutableList<DraftSpan> = persistentListOf(),
     val inReplyTo: InReplyTo.Ready? = null,
     val editEventId: EventOrTransactionId? = null, // Only for DraftType.EDIT and DraftType.EDIT_CAPTION
     val initialBody: String = "", // For edits the original message content, else empty
     val attachment: Attachment? = null, // Mandatory for DraftType.ATTACHMENT, otherwise unused
     val customEventType: String? = null, // Only for DraftType.CUSTOM_EVENT and DraftType.CUSTOM_STATE_EVENT
     val stateKey: String? = null, // Only for DraftType.CUSTOM_STATE_EVENT
+)
+
+data class DraftStateWrapper(
+    val textFieldState: MatrixMarkdownTextFieldState = MatrixMarkdownTextFieldState(),
+    val auxState: DraftAuxState = DraftAuxState(),
+) {
+    fun snapshot() = DraftValue(auxState, textFieldState.content, textFieldState.selection)
+}
+
+/**
+ * Snapshot of states held by [DraftStateWrapper].
+ */
+data class DraftValue(
+    val auxState: DraftAuxState = DraftAuxState(),
+    val textContent: MatrixMarkdownContent = MatrixMarkdownContent("", emptyList()),
+    val textSelection: TextRange = TextRange(0),
 ): ComposerState {
+    val type: DraftType
+        get() = auxState.type
+    val inReplyTo: InReplyTo.Ready?
+        get() = auxState.inReplyTo
+    val editEventId: EventOrTransactionId?
+        get() = auxState.editEventId
+    val initialBody: String
+        get() = auxState.initialBody
+    val attachment: Attachment?
+        get() = auxState.attachment
+    val customEventType: String?
+        get() = auxState.customEventType
+    val stateKey: String?
+        get() = auxState.stateKey
+
     val rawBody: String
-        get() = textFieldValue.text.trim()
-    val format: ComposerFormat = when (type) {
+        get() = textContent.text.trim()
+    val formatOverride: ComposerFormat? = when (type) {
         DraftType.TEXT,
         DraftType.NOTICE,
         DraftType.EMOTE,
         DraftType.EDIT,
         DraftType.ATTACHMENT,
-        DraftType.EDIT_CAPTION -> preferredFormat
+        DraftType.EDIT_CAPTION -> null
         else -> ComposerFormat.PLAIN
     }
-    val body: String
-        get() = reactionCustomEmoteBody?.image?.url ?: ComposerBodyFormatter.expandDraftSpans(rawBody, spans, allowHtml = format != ComposerFormat.PLAIN)
-    val htmlBody: String?
-        get() = when (format) {
-            // SDK generates Markdown for us
-            ComposerFormat.MARKDOWN,
-            ComposerFormat.PLAIN -> null
-            ComposerFormat.HTML -> body
-        }
-    val intentionalMentions = spans.mapNotNull { (it as? DraftMention)?.mention }
-    val hasRoomMention = spans.any { (it as? DraftMention)?.mention == IntentionalMention.Room }
 
-    val fullBodyCustomEmote = if (spans.size == 1) {
-        (spans.first() as? DraftCustomEmote)?.takeIf {
-            it.start == 0 && it.end == textFieldValue.text.length
-        }
-    } else {
-        null
+    val fullBodyCustomEmote = (textContent.entities.singleOrNull() as? MatrixInlineEntity.CustomEmote)?.takeIf {
+        it.start == 0 && it.end == textContent.text.length
     }
-    private val reactionCustomEmoteBody = if (type == DraftType.REACTION) fullBodyCustomEmote else null
-    val isValidReaction = spans.isEmpty() || fullBodyCustomEmote?.source?.supportsCustomEmoji == true
-    val isValidSticker = (spans.size == 1 && fullBodyCustomEmote?.source?.supportsSticker == true)
+    private val customEmoteUsage = fullBodyCustomEmote?.pack?.usage
+    val isValidReaction = textContent.entities.isEmpty() ||
+            (fullBodyCustomEmote != null && (customEmoteUsage.isNullOrEmpty() || "emoticon" in customEmoteUsage))
+    val isValidSticker = fullBodyCustomEmote != null && (customEmoteUsage.isNullOrEmpty() || "sticker" in customEmoteUsage)
 
     val allowsMention = when (type) {
         DraftType.TEXT,
@@ -256,11 +213,8 @@ data class DraftValue(
     }
     val allowsImagePackImage = type == DraftType.STICKER || allowsCustomEmote
 
-    val shouldSendAsPlaintext: Boolean
-        get() = format == ComposerFormat.PLAIN
-
     override fun isEmpty() = attachment?.takeIf { type == DraftType.ATTACHMENT } == null &&
-            (textFieldValue.text.isBlank() || textFieldValue.text == initialBody)
+            (textContent.text.isBlank() || textContent.text == initialBody)
     fun canSend() = !isEmpty() && when (type) {
         DraftType.STICKER -> isValidSticker
         DraftType.REACTION -> isValidReaction
@@ -273,7 +227,7 @@ data class DraftValue(
         DraftType.CUSTOM_STATE_EVENT,
         DraftType.CUSTOM_EVENT -> {
             try {
-                Json.parseToJsonElement(body)
+                Json.parseToJsonElement(textContent.text)
                 null
             } catch (e: SerializationException) {
                 e.message
@@ -283,52 +237,48 @@ data class DraftValue(
     }
 }
 
-data class DraftTheme(
-    val mentionSpanColor: Color,
-    val customEmoteSpanColor: Color,
-) {
-    companion object {
-        internal val uninitialized = DraftTheme(
-            mentionSpanColor = Color.Gray,
-            customEmoteSpanColor = Color.Gray,
-        )
-    }
-}
-
 // TODO may add some persistent storage to this one to survive restarts & crashes
-@OptIn(ExperimentalAtomicApi::class)
 object DraftRepo {
     private val log = Logger.withTag("DraftRepo")
-    private val drafts = MutableStateFlow<ImmutableMap<DraftKey, DraftValue>>(persistentMapOf())
+    private val drafts = MutableStateFlow<ImmutableMap<DraftKey, DraftStateWrapper>>(persistentMapOf())
     private val sendInProgress = MutableStateFlow<Set<DraftKey>>(emptySet())
-    private val globalDraftTheme = AtomicReference(DraftTheme.uninitialized)
 
-    val roomsWithDrafts = drafts.map {
-        it.filter { (k, v) -> !v.isEmpty() }.keys.map { ScopedRoomKey(it.sessionId, it.roomId) }.toSet()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val roomsWithDrafts = drafts.flatMapLatest {
+        snapshotFlow {
+            it.filterValues {
+                !it.snapshot().isEmpty()
+            }.keys.map { ScopedRoomKey(it.sessionId, it.roomId) }.toSet()
+        }
     }
 
-    fun markSendInProgress(draftKey: DraftKey) {
-        sendInProgress.update { it + draftKey }
+    fun tryBeginSend(draftKey: DraftKey): Boolean {
+        while (true) {
+            val current = sendInProgress.value
+            if (draftKey in current) return false
+            if (sendInProgress.compareAndSet(current, current + draftKey)) return true
+        }
     }
 
     fun clearSendInProgress(draftKey: DraftKey) {
         sendInProgress.update { it - draftKey }
     }
 
-    fun update(draftKey: DraftKey, draftValue: DraftValue) {
-        val newValue = draftValue.sanitized()
+    fun update(draftKey: DraftKey, draftState: DraftAuxState) {
+        val newValue = draftState.sanitized()
         drafts.update {
             if (sendInProgress.value.contains(draftKey)) {
                 log.i { "Drop composer update while send is in progress" }
                 return@update it
             }
-            (it + (draftKey to maintainAnnotations(newValue, it[draftKey]))).toPersistentMap()
+            val updated = it[draftKey]?.copy(auxState = newValue) ?: DraftStateWrapper(auxState = newValue)
+            (it + (draftKey to updated)).toPersistentMap()
         }
     }
 
     fun update(
         draftKey: DraftKey,
-        transform: (DraftValue?) -> DraftValue?,
+        transform: (DraftAuxState) -> DraftAuxState,
     ): Boolean {
         var updated = false
         drafts.update {
@@ -336,82 +286,27 @@ object DraftRepo {
                 log.i { "Drop composer update while send is in progress" }
                 return@update it
             }
-            val oldValue = it[draftKey]
-            val value = transform(oldValue)?.sanitized()
+            val oldWrapper = it[draftKey]
+            val oldValue = oldWrapper?.auxState
+            val value = transform(oldValue ?: DraftAuxState()).sanitized()
             updated = value != oldValue
-            if (value == null) {
-                it - draftKey
-            } else {
-                it + (draftKey to maintainAnnotations(value, oldValue))
-            }.toPersistentMap()
+            val updatedState = oldWrapper?.copy(auxState = value) ?: DraftStateWrapper(auxState = value)
+            (it + (draftKey to updatedState)).toPersistentMap()
         }
         return updated
     }
 
-    fun updateGlobalTheme(theme: DraftTheme) {
-        val updated = globalDraftTheme.exchange(theme) != theme
-        if (updated) {
-            drafts.update {
-                it.mapValues { (_, draft) -> maintainAnnotations(draft, draft, theme) }
-                    .toPersistentMap()
+    fun replace(
+        draftKey: DraftKey,
+        state: DraftStateWrapper,
+    ): Boolean {
+        var updated = false
+        drafts.update { old ->
+            (old + (draftKey to state)).toPersistentMap().also { new ->
+                updated = old != new
             }
         }
-    }
-
-    private fun maintainAnnotations(
-        newValue: DraftValue,
-        oldValue: DraftValue?,
-        theme: DraftTheme = globalDraftTheme.load(),
-    ): DraftValue {
-        val newText = newValue.textFieldValue.text
-        val spansToRemove = mutableSetOf<DraftSpan>()
-        val spansToAdd = mutableListOf<DraftSpan>()
-        oldValue?.spans?.forEach { span ->
-            if (!newValue.spans.contains(span)) {
-                // Was already dropped anyway
-                return@forEach
-            }
-            val spanText = oldValue.textFieldValue.text.substring(span.range)
-            val spanTextCheck = if (span.end <= newText.length)
-                newText.substring(span.range)
-            else
-                null
-            if (spanText == spanTextCheck) {
-                // Still applicable
-                return@forEach
-            } else {
-                spansToRemove.add(span)
-                // Check if text was just moved?
-                val newIndex = newText.indexOf(spanText)
-                if (newIndex >= 0) {
-                    val newSpan = span.withAdjustedRange(start = newIndex, end = newIndex + spanText.length)
-                    // Avoid duplicates
-                    if (newSpan !in newValue.spans) {
-                        spansToAdd.add(newSpan)
-                    }
-                }
-            }
-        }
-        return if (spansToAdd.isEmpty() && spansToRemove.isEmpty() && newValue.spans.isEmpty()) {
-            newValue
-        } else {
-            val spans = (newValue.spans - spansToRemove + spansToAdd).toImmutableList()
-            newValue.copy(
-                spans = spans,
-                textFieldValue = newValue.textFieldValue.copy(
-                    annotatedString = buildAnnotatedString {
-                        append(newText)
-                        spans.forEach { span ->
-                            addStyle(
-                                span.draftStyle(theme),
-                                start = span.start,
-                                end = span.end,
-                            )
-                        }
-                    }
-                )
-            )
-        }
+        return updated
     }
 
     fun deleteDraft(draftKey: DraftKey) {
@@ -422,11 +317,17 @@ object DraftRepo {
 
     fun lookupDraft(draftKey: DraftKey?) = draftKey?.let { drafts.value[draftKey] }
 
-    fun followDraft(draftKey: DraftKey) = drafts.map {
-        it[draftKey]
-    }
-
     fun isSendInProgress(draftKey: DraftKey) = sendInProgress.value.contains(draftKey)
+
+    fun ensureDraftState(draftKey: DraftKey): DraftStateWrapper {
+        return drafts.updateAndGet {
+            if (draftKey in it) {
+                it
+            } else {
+                (it + (draftKey to DraftStateWrapper())).toPersistentMap()
+            }
+        }.getValue(draftKey)
+    }
 
     fun followSendInProgress(draftKey: DraftKey?): Flow<Boolean> {
         return if (draftKey == null) {
@@ -436,7 +337,12 @@ object DraftRepo {
         }
     }
 
-    fun followComposerState(draftKey: DraftKey?, permissions: Flow<ConversationPermissions?>): Flow<ComposerState?> {
+    fun followComposerTextFieldState(draftKey: DraftKey): Flow<MatrixMarkdownTextFieldState> = drafts.map {
+        it[draftKey]?.textFieldState ?: ensureDraftState(draftKey).textFieldState
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun followComposerState(draftKey: DraftKey?, permissions: Flow<ConversationPermissions?>): Flow<ComposerState> {
         return if (draftKey == null) {
             flowOf(ComposerState.ComposerLessTimeline)
         } else {
@@ -445,20 +351,26 @@ object DraftRepo {
                permissions
             ) { drafts, permissions ->
                 val draft = drafts[draftKey]
-                val draftAllowed = when (draft?.type) {
+                val draftAllowed = when (draft?.auxState?.type) {
                     DraftType.REACTION -> permissions?.canSendReactions != false
                     else -> permissions?.canSendMessages != false
                 }
-                if (draftAllowed) {
-                    draft
-                } else {
-                    ComposerState.NoSendPermission
-                }
+                Pair(draftAllowed, draft.takeIf { draftAllowed })
             }
+                .distinctUntilChanged()
+                .flatMapLatest { (draftAllowed, draft) ->
+                    if (draftAllowed) {
+                        snapshotFlow {
+                            draft?.snapshot() ?: DraftValue()
+                        }
+                    } else {
+                        flowOf(ComposerState.NoSendPermission)
+                    }
+                }
         }
     }
 
-    private fun DraftValue.sanitized(): DraftValue {
+    private fun DraftAuxState.sanitized(): DraftAuxState {
         var result = this
         // Enforce draft type were it's clear, rather than dropping the reference on accident
         if (attachment != null && type != DraftType.ATTACHMENT) {
@@ -495,3 +407,50 @@ object DraftRepo {
         return result
     }
 }
+
+val MatrixInlineEntity.textRange: TextRange
+    get() = TextRange(start, end)
+
+fun MatrixMarkdownContent.toFormattedDraft(
+    format: ComposerFormat,
+    markdownFeatures: Set<MarkdownFeature>,
+): MatrixFormattedMessageDraft {
+    val body = when (format) {
+        ComposerFormat.MARKDOWN -> return MatrixMarkdownParser(markdownFeatures).toDraft(this)
+        ComposerFormat.HTML -> {
+            val parser = MatrixMarkdownParser(emptySet())
+            expandEntities { entity, visibleText ->
+                parser.toHtml(visibleText, listOf(entity.moved(0, visibleText.length)))
+            }
+        }
+        ComposerFormat.PLAIN -> expandEntities { entity, visibleText ->
+            when (entity) {
+                is MatrixInlineEntity.UserMention -> entity.userId
+                else -> entity.sentText(visibleText)
+            }
+        }
+    }
+    return MatrixFormattedMessageDraft(
+        body = body,
+        formattedBody = body.takeIf { format == ComposerFormat.HTML },
+        mentionedUserIds = entities.filterIsInstance<MatrixInlineEntity.UserMention>().map { it.userId }.distinct(),
+        mentionsRoom = entities.any { it is MatrixInlineEntity.RoomMention },
+    )
+}
+
+private inline fun MatrixMarkdownContent.expandEntities(
+    render: (MatrixInlineEntity, String) -> String,
+): String = buildString {
+    var offset = 0
+    for (entity in entities) {
+        append(text, offset, entity.start)
+        append(render(entity, text.substring(entity.start, entity.end)))
+        offset = entity.end
+    }
+    append(text, offset, text.length)
+}.trim()
+
+val MatrixFormattedMessageDraft.intentionalMentions: List<IntentionalMention>
+    get() = mentionedUserIds.map { IntentionalMention.User(UserId(it)) } + listOfNotNull(
+        IntentionalMention.Room.takeIf { mentionsRoom }
+    )

@@ -1,17 +1,18 @@
 package chat.schildi.revenge.model.conversation
 
+import androidx.compose.foundation.text.input.insert
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import chat.schildi.lib.preferences.ComposerFormat
 import chat.schildi.lib.preferences.ScPref
 import chat.schildi.lib.preferences.ScPreferencesStore
 import chat.schildi.lib.preferences.ScPrefs
 import chat.schildi.lib.preferences.safeLookup
+import chat.schildi.lib.preferences.toComposerFormatOrDefault
+import chat.schildi.matrixsdk.RoomFeaturesEvent
 import chat.schildi.matrixsdk.ScTimelineFilterSettings
 import chat.schildi.matrixsdk.urlpreview.UrlPreviewProvider
 import chat.schildi.matrixsdk.urlpreview.UrlPreviewStateProvider
@@ -48,7 +49,6 @@ import chat.schildi.revenge.actions.toActionResult
 import chat.schildi.revenge.compose.destination.conversation.virtual.TimelineItemDebugLineInstance
 import chat.schildi.revenge.compose.search.SearchProvider
 import chat.schildi.revenge.compose.util.insertAtCursor
-import chat.schildi.revenge.compose.util.insertTextFieldValue
 import chat.schildi.revenge.config.keybindings.Action
 import chat.schildi.revenge.config.keybindings.ActionArgumentPrimitive
 import chat.schildi.revenge.config.keybindings.KeyTrigger
@@ -56,13 +56,15 @@ import chat.schildi.revenge.media.MediaDownloadRepo
 import chat.schildi.revenge.model.Attachment
 import chat.schildi.revenge.model.CheckpointLoadState
 import chat.schildi.revenge.model.ComposerRoomInfo
+import chat.schildi.revenge.model.ComposerState
 import chat.schildi.revenge.model.ComposerSuggestion
 import chat.schildi.revenge.model.ComposerSuggestionsProvider
 import chat.schildi.revenge.model.ComposerSuggestionsState
 import chat.schildi.revenge.model.ComposerViewModel
+import chat.schildi.revenge.model.DraftAuxState
 import chat.schildi.revenge.model.DraftKey
 import chat.schildi.revenge.model.DraftRepo
-import chat.schildi.revenge.model.DraftTheme
+import chat.schildi.revenge.model.DraftStateWrapper
 import chat.schildi.revenge.model.DraftType
 import chat.schildi.revenge.model.DraftValue
 import chat.schildi.revenge.model.ImagePackProvider
@@ -73,15 +75,19 @@ import chat.schildi.revenge.model.PendingAction
 import chat.schildi.revenge.model.PendingActionState
 import chat.schildi.revenge.model.PendingGlobalActions
 import chat.schildi.revenge.model.RoomActionProvider
+import chat.schildi.revenge.model.RoomFeatures.allowRoomMentions
+import chat.schildi.revenge.model.RoomFeatures.toSupportedMarkdownFeatures
 import chat.schildi.revenge.model.ShowMediaPolicy
 import chat.schildi.revenge.model.UserActionProvider
 import chat.schildi.revenge.model.asCheckpointLoadedOrPending
 import chat.schildi.revenge.model.buildAttachmentForFile
 import chat.schildi.revenge.model.canSendEmpty
 import chat.schildi.revenge.model.getCurrentCompletionEntity
+import chat.schildi.revenge.model.intentionalMentions
 import chat.schildi.revenge.model.platformOnMessageSent
 import chat.schildi.revenge.model.shouldApplyMediaPolicy
 import chat.schildi.revenge.model.shouldSendTypingIndicator
+import chat.schildi.revenge.model.toFormattedDraft
 import chat.schildi.revenge.notification.platformAutoDismissNotification
 import chat.schildi.revenge.notification.platformDismissNotification
 import chat.schildi.revenge.plaintext.EventTextFormat
@@ -89,6 +95,7 @@ import chat.schildi.revenge.plaintext.limit
 import chat.schildi.revenge.preferences.RevengePrefs
 import chat.schildi.revenge.toDestination
 import chat.schildi.revenge.toPrettyJson
+import chat.schildi.revenge.util.ScJson
 import chat.schildi.revenge.util.combine
 import chat.schildi.revenge.util.filepicker.FilePicker
 import chat.schildi.revenge.util.flowClosable
@@ -96,6 +103,8 @@ import chat.schildi.revenge.util.tryOrNull
 import co.touchlab.kermit.Logger
 import com.beeper.android.messageformat.MatrixFormatInteractionState
 import com.beeper.android.messageformat.MatrixToLink
+import com.beeper.android.messageformat.composer.MatrixMarkdownTextFieldState
+import com.beeper.android.messageformat.markdown.MarkdownFeature
 import io.element.android.features.messages.impl.timeline.EventFocusResult
 import io.element.android.features.messages.impl.timeline.ScTimelineController
 import io.element.android.features.messages.impl.timeline.TimelineItemsState
@@ -283,6 +292,7 @@ data class ConversationPermissions(
     val canSendReactions: Boolean,
     val canRedactOwn: Boolean,
     val canRedactOther: Boolean,
+    val canPingRoom: Boolean,
     // TODO more
 )
 
@@ -480,6 +490,7 @@ class ConversationViewModel(
                 canSendReactions = it.canOwnUserSendMessage(MessageEventType.Reaction),
                 canRedactOwn = it.canOwnUserRedactOwn(),
                 canRedactOther = it.canOwnUserRedactOther(),
+                canPingRoom = it.canOwnUserTriggerRoomNotification(),
             )
         } ?: flowOf(null)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -991,66 +1002,55 @@ class ConversationViewModel(
 
     val modeSupportsComposer = draftKey != null
 
-    private val preferredComposerFormat = scPreferencesStore.settingFlow(ScPrefs.PREFERRED_MESSAGE_FORMAT).map {
-        tryOrNull { ComposerFormat.valueOf(it) }
-            ?: ComposerFormat.valueOf(ScPrefs.PREFERRED_MESSAGE_FORMAT.defaultValue)
-    }
+    private val preferredComposerFormat = scPreferencesStore
+        .settingFlow(ScPrefs.PREFERRED_MESSAGE_FORMAT).map(String::toComposerFormatOrDefault)
         .distinctUntilChanged()
-        .onEach { preferredFormat ->
-            draftKey ?: return@onEach
-            DraftRepo.update(draftKey) {
-                it?.copy(
-                    preferredFormat = preferredFormat,
-                )
-            }
-        }
         .stateIn(
             viewModelScope,
             SharingStarted.Eagerly,
-            tryOrNull { ComposerFormat.valueOf(scPreferencesStore.getCachedOrDefaultValue(ScPrefs.PREFERRED_MESSAGE_FORMAT)) }
-                ?: ComposerFormat.valueOf(ScPrefs.PREFERRED_MESSAGE_FORMAT.defaultValue)
+            scPreferencesStore.getCachedOrDefaultValue(ScPrefs.PREFERRED_MESSAGE_FORMAT).toComposerFormatOrDefault(),
         )
 
-    private fun createDraftValue(
-        type: DraftType = DraftType.TEXT,
-        textFieldValue: TextFieldValue = TextFieldValue(""),
-        inReplyTo: InReplyTo.Ready? = null,
-        editEventId: EventOrTransactionId? = null,
-        initialBody: String = "",
-        attachment: Attachment? = null,
-        customEventType: String? = null,
-        stateKey: String? = null,
-    ) = DraftValue(
-        type = type,
-        textFieldValue = textFieldValue,
-        inReplyTo = inReplyTo,
-        editEventId = editEventId,
-        initialBody = initialBody,
-        attachment = attachment,
-        customEventType = customEventType,
-        stateKey = stateKey,
-        preferredFormat = preferredComposerFormat.value,
-    )
-
-    // Combined() with preferred composer format to re-trigger createDraftValue() fallback on demand
     override val composerState = DraftRepo.followComposerState(
         draftKey,
         roomPermissions,
-    ).combine(preferredComposerFormat) { it, _ ->
-        it ?: createDraftValue()
-    }.stateIn(
+    ).stateIn(
         viewModelScope,
         SharingStarted.Eagerly,
-        DraftRepo.lookupDraft(draftKey) ?: createDraftValue(),
+        draftKey?.let(DraftRepo::ensureDraftState)?.snapshot() ?: ComposerState.ComposerLessTimeline,
     )
 
     override val isSendInProgress = DraftRepo.followSendInProgress(draftKey)
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
+    override val textFieldState: StateFlow<MatrixMarkdownTextFieldState> = if (draftKey == null) {
+        // Dummy
+        flowOf(MatrixMarkdownTextFieldState())
+    } else {
+        DraftRepo.followComposerTextFieldState(draftKey)
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        draftKey?.let(DraftRepo::ensureDraftState)?.textFieldState ?: MatrixMarkdownTextFieldState(),
+    )
+
+    private val roomFeatures = joinedRoom.map { room ->
+        room?.getRawState("com.beeper.room_features")?.getOrNull()?.singleOrNull()?.let {
+            tryOrNull { ScJson.decodeFromString<RoomFeaturesEvent>(it) }?.content
+        }
+    }
+    override val roomMarkdownFeatures = roomFeatures.map { roomFeatures ->
+        roomFeatures?.formatting?.toSupportedMarkdownFeatures() ?: MarkdownFeature.ALL
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, MarkdownFeature.ALL)
+
     private val composerSuggestionsProvider = ComposerSuggestionsProvider(
         queryFlow = composerState,
         userIdSuggestionsProvider = this,
-        canPingRoomFlow = flowOf(true), // TODO check room ping permission
+        canPingRoomFlow = combine(
+            roomFeatures.map { it?.formatting?.allowRoomMentions() ?: true },
+            roomPermissions.map { it?.canPingRoom ?: true },
+            Boolean::and,
+        ),
         imagePackFlow = imagePacks,
     )
     override val composerSuggestions: StateFlow<ComposerSuggestionsState> =
@@ -1090,20 +1090,20 @@ class ConversationViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.Lazily, TimestampSettings())
 
-    override fun onComposerUpdate(value: DraftValue) {
+    override fun onComposerUpdate(auxState: DraftAuxState) {
         draftKey ?: return
-        DraftRepo.update(draftKey, value)
+        DraftRepo.update(draftKey, auxState)
     }
 
     override fun toggleStickerMode() {
         draftKey ?: return
         DraftRepo.update(draftKey) {
-            it?.copy(
+            it.copy(
                 type = if (it.type == DraftType.STICKER) DraftType.TEXT else DraftType.STICKER,
                 editEventId = null,
                 initialBody = "",
                 attachment = null
-            ) ?: createDraftValue(type = DraftType.STICKER, initialBody = "")
+            )
         }
     }
 
@@ -1114,40 +1114,30 @@ class ConversationViewModel(
             log.e("Cannot send message on null timeline")
             return ActionResult.Failure("No timeline available for chat")
         }
-        if (DraftRepo.isSendInProgress(draftKey)) {
+        if (!DraftRepo.tryBeginSend(draftKey)) {
             return ActionResult.Inapplicable
         }
-        var currentDraft: DraftValue? = null
-        DraftRepo.update(draftKey) {
-            if (it == null ||
-                (it.isEmpty() && (!it.type.canSendEmpty() || !scPreferencesStore.getCachedOrDefaultValue(ScPrefs.ALLOW_EMPTY_MESSAGE_SEND)))
-            ) {
-                log.w("Refuse to send blank message")
-                it
-            } else {
-                val validationError = it.bodyValidationError()
-                if (validationError != null) {
-                    log.e("Refuse to send message with validation error: $validationError")
-                    it
-                } else {
-                    // Claim the draft for this send and mark the key atomically, so a
-                    // concurrent send (e.g. another view of the same room) is refused.
-                    // The draft stays in the store and is rendered while the send runs.
-                    // Both side effects are idempotent if the update is retried on CAS contention.
-                    currentDraft = it
-                    DraftRepo.markSendInProgress(draftKey)
-                    it
-                }
+        var validatedDraft: DraftValue? = null
+        try {
+            validatedDraft = draftForSend(draftKey)
+        } finally {
+            if (validatedDraft == null) {
+                DraftRepo.clearSendInProgress(draftKey)
             }
         }
-        val draft = currentDraft ?: return ActionResult.Inapplicable
+        val draft = validatedDraft ?: return ActionResult.Inapplicable
         context.launchActionAsync(
             "sendMessage",
             GlobalActionsScope,
             Dispatchers.IO
         ) {
+            val inReplyTo = draft.inReplyTo
             var sent = false
             try {
+                val format = draft.formatOverride
+                    ?: scPreferencesStore.getSetting(ScPrefs.PREFERRED_MESSAGE_FORMAT).toComposerFormatOrDefault()
+                val text = draft.textContent.toFormattedDraft(format, roomMarkdownFeatures.value)
+                val shouldSendAsPlaintext = text.formattedBody == null
                 // In case user hasn't read the timeline yet, avoid stuck unread bugs caused by bugs
                 // with implicit read receipts and local echos.
                 // Shouldn't really matter if it's a private or public RR since we're about to send a message anyway,
@@ -1169,40 +1159,40 @@ class ConversationViewModel(
                 val result = run result@{
                     when (draft.type) {
                         DraftType.TEXT -> {
-                            if (draft.inReplyTo != null) {
+                            if (inReplyTo != null) {
                                 currentTimeline.replyMessage(
-                                    repliedToEventId = draft.inReplyTo.eventId,
-                                    body = draft.body,
-                                    htmlBody = draft.htmlBody,
-                                    plaintext = draft.shouldSendAsPlaintext,
-                                    intentionalMentions = draft.intentionalMentions,
+                                    repliedToEventId = inReplyTo.eventId,
+                                    body = text.body,
+                                    htmlBody = text.formattedBody,
+                                    plaintext = shouldSendAsPlaintext,
+                                    intentionalMentions = text.intentionalMentions,
                                 )
                             } else {
                                 currentTimeline.sendMessage(
-                                    body = draft.body,
-                                    htmlBody = draft.htmlBody,
-                                    asPlainText = draft.shouldSendAsPlaintext,
-                                    intentionalMentions = draft.intentionalMentions,
+                                    body = text.body,
+                                    htmlBody = text.formattedBody,
+                                    asPlainText = shouldSendAsPlaintext,
+                                    intentionalMentions = text.intentionalMentions,
                                 )
                             }
                         }
 
                         DraftType.NOTICE -> {
                             currentTimeline.sendNotice(
-                                body = draft.body,
-                                htmlBody = draft.htmlBody,
-                                plaintext = draft.shouldSendAsPlaintext,
-                                intentionalMentions = draft.intentionalMentions,
+                                body = text.body,
+                                htmlBody = text.formattedBody,
+                                plaintext = shouldSendAsPlaintext,
+                                intentionalMentions = text.intentionalMentions,
                                 inReplyToEventId = draft.inReplyTo?.eventId,
                             )
                         }
 
                         DraftType.EMOTE -> {
                             currentTimeline.sendEmote(
-                                body = draft.body,
-                                htmlBody = draft.htmlBody,
-                                plaintext = draft.shouldSendAsPlaintext,
-                                intentionalMentions = draft.intentionalMentions,
+                                body = text.body,
+                                htmlBody = text.formattedBody,
+                                plaintext = shouldSendAsPlaintext,
+                                intentionalMentions = text.intentionalMentions,
                                 inReplyToEventId = draft.inReplyTo?.eventId,
                             )
                         }
@@ -1215,10 +1205,10 @@ class ConversationViewModel(
                             }
                             currentTimeline.editMessage(
                                 eventOrTransactionId = editEventId,
-                                body = draft.body,
-                                htmlBody = draft.htmlBody,
-                                plaintext = draft.shouldSendAsPlaintext,
-                                intentionalMentions = draft.intentionalMentions,
+                                body = text.body,
+                                htmlBody = text.formattedBody,
+                                plaintext = shouldSendAsPlaintext,
+                                intentionalMentions = text.intentionalMentions,
                             )
                         }
 
@@ -1230,10 +1220,10 @@ class ConversationViewModel(
                             }
                             currentTimeline.editCaption(
                                 eventOrTransactionId = editEventId,
-                                caption = draft.body,
-                                formattedCaption = draft.htmlBody,
-                                intentionalMentions = draft.intentionalMentions,
-                                plaintext = draft.shouldSendAsPlaintext,
+                                caption = text.body,
+                                formattedCaption = text.formattedBody,
+                                plaintext = shouldSendAsPlaintext,
+                                intentionalMentions = text.intentionalMentions,
                             )
                         }
 
@@ -1248,7 +1238,7 @@ class ConversationViewModel(
                                 val relevantTimeline = relevantTimelineForEvent(relatesToEventId.toEventOrTransactionId())
                                     ?: currentTimeline
                                 relevantTimeline.toggleReaction(
-                                    emoji = draft.body,
+                                    emoji = draft.fullBodyCustomEmote?.mxcUrl ?: text.body,
                                     eventOrTransactionId = relatesToEventId.toEventOrTransactionId(),
                                 )
                             } else {
@@ -1257,12 +1247,12 @@ class ConversationViewModel(
                         }
 
                         DraftType.STICKER -> {
-                            val sticker = draft.fullBodyCustomEmote?.takeIf { it.source.supportsSticker }
+                            val sticker = draft.fullBodyCustomEmote?.takeIf { draft.isValidSticker }
                             if (sticker != null) {
                                 currentTimeline.sendSticker(
-                                    url = sticker.image.url,
-                                    body = sticker.image.body ?: "Sticker",
-                                    info = sticker.image.info?.let { Json.encodeToString(it) },
+                                    url = sticker.mxcUrl,
+                                    body = sticker.body ?: "Sticker",
+                                    info = sticker.info,
                                     inReplyToEventId = draft.inReplyTo?.eventId,
                                 )
                             } else {
@@ -1271,8 +1261,8 @@ class ConversationViewModel(
                         }
 
                         DraftType.ATTACHMENT -> {
-                            val caption = draft.body.takeIf { it.isNotBlank() }
-                            val formattedCaption = draft.htmlBody
+                            val caption = text.body.takeIf { it.isNotBlank() }
+                            val formattedCaption = text.formattedBody
                             when (val attachment = draft.attachment) {
                                 is Attachment.Audio -> {
                                     currentTimeline.sendAudio(
@@ -1280,8 +1270,8 @@ class ConversationViewModel(
                                         audioInfo = attachment.audioInfo,
                                         caption = caption,
                                         formattedCaption = formattedCaption,
-                                        intentionalMentions = draft.intentionalMentions,
-                                        plaintext = draft.shouldSendAsPlaintext,
+                                        intentionalMentions = text.intentionalMentions,
+                                        plaintext = shouldSendAsPlaintext,
                                         inReplyToEventId = draft.inReplyTo?.eventId,
                                     ).scheduleAttachmentCleanup(attachment)
                                 }
@@ -1292,8 +1282,8 @@ class ConversationViewModel(
                                         fileInfo = attachment.fileInfo,
                                         caption = caption,
                                         formattedCaption = formattedCaption,
-                                        intentionalMentions = draft.intentionalMentions,
-                                        plaintext = draft.shouldSendAsPlaintext,
+                                        intentionalMentions = text.intentionalMentions,
+                                        plaintext = shouldSendAsPlaintext,
                                         inReplyToEventId = draft.inReplyTo?.eventId,
                                     ).scheduleAttachmentCleanup(attachment)
                                 }
@@ -1305,8 +1295,8 @@ class ConversationViewModel(
                                         imageInfo = attachment.imageInfo,
                                         caption = caption,
                                         formattedCaption = formattedCaption,
-                                        intentionalMentions = draft.intentionalMentions,
-                                        plaintext = draft.shouldSendAsPlaintext,
+                                        intentionalMentions = text.intentionalMentions,
+                                        plaintext = shouldSendAsPlaintext,
                                         inReplyToEventId = draft.inReplyTo?.eventId,
                                     ).scheduleAttachmentCleanup(attachment)
                                 }
@@ -1318,8 +1308,8 @@ class ConversationViewModel(
                                         videoInfo = attachment.videoInfo,
                                         caption = caption,
                                         formattedCaption = formattedCaption,
-                                        intentionalMentions = draft.intentionalMentions,
-                                        plaintext = draft.shouldSendAsPlaintext,
+                                        intentionalMentions = text.intentionalMentions,
+                                        plaintext = shouldSendAsPlaintext,
                                         inReplyToEventId = draft.inReplyTo?.eventId,
                                     ).scheduleAttachmentCleanup(attachment)
                                 }
@@ -1337,7 +1327,7 @@ class ConversationViewModel(
                             )
                             room.sendRaw(
                                 eventType = eventType,
-                                content = draft.body,
+                                content = text.body,
                             )
                         }
 
@@ -1351,7 +1341,7 @@ class ConversationViewModel(
                             room.sendRawState(
                                 eventType = eventType,
                                 stateKey = draft.stateKey ?: "",
-                                content = draft.body,
+                                content = text.body,
                             ).also {
                                 if (it.isSuccess) {
                                     roomContextSuggestionsProvider.invalidateCachedState()
@@ -1384,6 +1374,26 @@ class ConversationViewModel(
         return ActionResult.Success()
     }
 
+    private fun draftForSend(draftKey: DraftKey): DraftValue? {
+        val draft = DraftRepo.lookupDraft(draftKey)?.snapshot() ?: return null
+        val permissions = roomPermissions.value
+        val canSend = if (draft.type == DraftType.REACTION) {
+            permissions?.canSendReactions
+        } else {
+            permissions?.canSendMessages
+        }
+        if (canSend == false) return null
+        if (draft.isEmpty() && (!draft.type.canSendEmpty() || !scPreferencesStore.getCachedOrDefaultValue(ScPrefs.ALLOW_EMPTY_MESSAGE_SEND))) {
+            log.w("Refuse to send blank message")
+            return null
+        }
+        draft.bodyValidationError()?.let {
+            log.e("Refuse to send message with validation error: $it")
+            return null
+        }
+        return draft
+    }
+
     // Look up the timeline an event ID currently comes from, in case of split timelines.
     private fun relevantTimelineForEvent(id: EventOrTransactionId): Timeline? {
         val timelineState = activeTimelineState.value
@@ -1414,17 +1424,46 @@ class ConversationViewModel(
         (it as? MatrixTimelineItem.Event)?.takeIf { it.eventId == eventId }
     }
 
-    override fun clearAttachment() {
-        draftKey ?: return
+    override fun clearAttachment(): ActionResult {
+        draftKey ?: return ActionResult.Inapplicable
         var removedAttachment: Attachment? = null
         DraftRepo.update(draftKey) {
-            removedAttachment = it?.attachment
-            it?.copy(
-                attachment = null,
-                type = it.type.takeIf { it != DraftType.ATTACHMENT } ?: DraftType.TEXT,
-            )?.takeIf { !it.isEmpty() }
+            removedAttachment = it.attachment
+            if (removedAttachment == null) {
+                it
+            } else {
+                it.copy(
+                    attachment = null,
+                    type = it.type.takeIf { it != DraftType.ATTACHMENT } ?: DraftType.TEXT,
+                )
+            }
         }
-        removedAttachment?.deleteIfAppOwned()
+        removedAttachment?.takeIf { it.isFileAppOwned }?.let { file ->
+            GlobalActionsScope.launch(Dispatchers.IO) {
+                file.deleteIfAppOwned()
+            }
+        }
+        return if (removedAttachment == null) ActionResult.Inapplicable else ActionResult.Success()
+    }
+
+    override fun clearComposer(clearHistory: Boolean): ActionResult {
+        draftKey ?: return ActionResult.Inapplicable
+        return if (clearHistory) {
+            DraftRepo.replace(draftKey, DraftStateWrapper()).orActionInapplicable()
+        } else {
+            var changedText = false
+            var changedAux = false
+            DraftRepo.ensureDraftState(draftKey).textFieldState.edit {
+                changedText = length > 0
+                replace(0, length, "")
+            }
+            val newAux = DraftAuxState()
+            DraftRepo.update(draftKey) {
+                changedAux = it != newAux
+                newAux
+            }
+            (changedText || changedAux).orActionInapplicable()
+        }
     }
 
     private fun Result<MediaUploadHandler>.scheduleAttachmentCleanup(
@@ -1466,44 +1505,40 @@ class ConversationViewModel(
 
     override fun onConfirmSuggestion(suggestion: ComposerSuggestion): Boolean {
         draftKey ?: return false
+        if (DraftRepo.isSendInProgress(draftKey)) return false
         val draft = composerState.value as? DraftValue ?: return false
-        val completionEntity = draft.textFieldValue.getCurrentCompletionEntity() ?: run {
+        val completionEntity = draft.getCurrentCompletionEntity() ?: run {
             log.e { "Cannot confirm autosuggestion, mismatch with current composer state" }
             return false
         }
 
-        val oldText = draft.textFieldValue.text
-        val newText = buildString {
-            append(oldText.take(completionEntity.start))
-            append(suggestion.value)
-            if (suggestion.shouldAppendSpace) {
-                append(" ")
-            }
-            append(oldText.substring(completionEntity.end))
+        val draftState = DraftRepo.ensureDraftState(draftKey)
+        if (draftState.textFieldState.content.text != draft.textContent.text ||
+            draftState.textFieldState.selection != draft.textSelection
+        ) {
+            log.e { "Suggestion insertion race?" }
+            return false
         }
-        val suggestionInsertEndIndex = completionEntity.start + suggestion.value.length
-
-        val newSpan = suggestion.buildDraftSpan(
-            start = completionEntity.start,
-            end = suggestionInsertEndIndex,
-        )
-
-        val newDraft = draft.copy(
-            textFieldValue = TextFieldValue(
-                text = newText,
-                selection = TextRange(suggestionInsertEndIndex + 1),
-            ),
-            spans = if (newSpan == null)
-                draft.spans
-            else
-                (draft.spans + newSpan).toImmutableList(),
-        )
-        DraftRepo.update(draftKey, newDraft)
+        val buildDraftEntity = suggestion.buildDraftEntity
+        val shouldAppendSpace = suggestion.shouldAppendSpace
+        if (buildDraftEntity == null) {
+            val insertion = if (shouldAppendSpace) {
+                suggestion.value + " "
+            } else {
+                suggestion.value
+            }
+            draftState.textFieldState.edit {
+                replace(completionEntity.start, completionEntity.end, insertion)
+            }
+        } else {
+            draftState.textFieldState.insertEntity(
+                replaced = TextRange(completionEntity.start, completionEntity.end),
+                visibleText = suggestion.value,
+                entity = buildDraftEntity,
+                textAfter = if (shouldAppendSpace) " " else "",
+            )
+        }
         return true
-    }
-
-    override fun updateDraftTheme(theme: DraftTheme) {
-        DraftRepo.updateGlobalTheme(theme)
     }
 
     val userProfile = clientFlow.flatMapLatest { it?.userProfile ?: flowOf(null) }
@@ -1720,85 +1755,72 @@ class ConversationViewModel(
 
                 Action.Conversation.HideComposerIfEmpty -> {
                     draftKey ?: return@run ActionResult.Inapplicable
-                    // Clear draft state (replies etc.) if empty
-                    var wasEmpty = false
-                    DraftRepo.update(draftKey) {
-                        val isEmpty = it?.isEmpty() != false
-                        wasEmpty = isEmpty
-                        if (isEmpty) {
-                            null
-                        } else {
-                            it
-                        }
-                    }
-                    if (wasEmpty) {
+                    val draftValue = composerState.value as? DraftValue
+                    if (draftValue == null) {
                         forceShowComposer.getAndUpdate { false }.orActionInapplicable()
-                    } else {
+                    } else if (draftValue.textContent.text.isNotEmpty() || !draftValue.isEmpty()) {
                         ActionResult.Inapplicable
+                    } else {
+                        // Clear draft state (replies etc.) if empty too
+                        val newAux = DraftAuxState()
+                        var changed = false
+                        DraftRepo.update(draftKey) {
+                            changed = it != newAux
+                            newAux
+                        }
+                        (forceShowComposer.getAndUpdate { false } || changed).orActionInapplicable()
                     }
                 }
 
                 Action.Conversation.ClearComposer -> {
-                    draftKey ?: return@run ActionResult.Inapplicable
-                    // Discard all draft state
-                    var wasEmpty = false
-                    DraftRepo.update(draftKey) {
-                        wasEmpty = it?.isEmpty() != false
-                        null
-                    }
-                    if (wasEmpty) {
+                    val clearResult = clearComposer()
+                    if (clearResult is ActionResult.Inapplicable) {
                         forceShowComposer.getAndUpdate { false }.orActionInapplicable()
                     } else {
                         forceShowComposer.value = false
-                        ActionResult.Success()
+                        clearResult
                     }
                 }
 
                 Action.Conversation.ComposeMessage -> {
                     updateDraftAndFocus {
-                        it?.copy(type = DraftType.TEXT, editEventId = null, initialBody = "", attachment = null)
-                            ?: createDraftValue(type = DraftType.TEXT)
+                        it.copy(type = DraftType.TEXT, editEventId = null, initialBody = "", attachment = null)
                     }
                 }
 
                 Action.Conversation.ComposeNotice -> {
                     updateDraftAndFocus {
-                        it?.copy(type = DraftType.NOTICE, editEventId = null, initialBody = "", attachment = null)
-                            ?: createDraftValue(type = DraftType.NOTICE)
+                        it.copy(type = DraftType.NOTICE, editEventId = null, initialBody = "", attachment = null)
                     }
                 }
 
                 Action.Conversation.ComposeEmote -> {
                     updateDraftAndFocus {
-                        it?.copy(type = DraftType.EMOTE, editEventId = null, initialBody = "", attachment = null)
-                            ?: createDraftValue(type = DraftType.EMOTE)
+                        it.copy(type = DraftType.EMOTE, editEventId = null, initialBody = "", attachment = null)
                     }
                 }
 
                 Action.Conversation.ComposeSticker -> {
                     updateDraftAndFocus {
-                        it?.copy(type = DraftType.STICKER, editEventId = null, initialBody = "", attachment = null)
-                            ?: createDraftValue(type = DraftType.STICKER, initialBody = "")
+                        it.copy(type = DraftType.STICKER, editEventId = null, initialBody = "", attachment = null)
                     }
                 }
 
                 Action.Conversation.ComposeCustomEvent -> {
                     val eventType = args.firstOrNull().orActionValidationError()
-                    updateDraftAndFocus {
-                        it?.copy(
-                            textFieldValue = it.textFieldValue.takeIf { it.text.isNotEmpty() }
-                                ?: TextFieldValue("{\n\n}", TextRange(2)),
+                    val auxResult = updateDraftAndFocus {
+                        it.copy(
                             type = DraftType.CUSTOM_EVENT,
                             customEventType = eventType,
                             editEventId = null,
                             initialBody = "",
                             attachment = null
-                        ) ?: createDraftValue(
-                            textFieldValue = TextFieldValue("{\n\n}", TextRange(2)),
-                            type = DraftType.CUSTOM_EVENT,
-                            customEventType = eventType,
                         )
                     }
+                    if (auxResult is ActionResult.Success) {
+                        prepareJsonTextContent()
+                    }
+                    auxResult
                 }
 
                 Action.Conversation.ComposeCustomStateEvent -> {
@@ -1831,27 +1853,23 @@ class ConversationViewModel(
                                 null
                             }
                         }
-                        val initialText = initialState?.let {
-                            TextFieldValue(it, TextRange(it.length))
-                        } ?: TextFieldValue("{\n\n}", TextRange(2))
                         dismissMessage("fetchState")
-                        updateDraftAndFocus {
-                            it?.copy(
-                                textFieldValue = initialText,
+                        val auxResult = updateDraftAndFocus {
+                            it.copy(
                                 type = DraftType.CUSTOM_STATE_EVENT,
                                 customEventType = eventType,
                                 stateKey = stateKey,
                                 editEventId = null,
-                                initialBody = if (initialState == null) "" else initialText.text,
+                                initialBody = initialState ?: "",
                                 attachment = null
-                            ) ?: createDraftValue(
-                                textFieldValue = initialText,
-                                initialBody = if (initialState == null) "" else initialText.text,
-                                type = DraftType.CUSTOM_STATE_EVENT,
-                                customEventType = eventType,
-                                stateKey = stateKey,
                             )
                         }
+                        if (auxResult is ActionResult.Success) {
+                            initialState?.let {
+                                prepareJsonTextContent(it)
+                            } ?: prepareJsonTextContent()
+                        }
+                        auxResult
                     }
                 }
 
@@ -1859,33 +1877,36 @@ class ConversationViewModel(
 
                 Action.Conversation.ComposerInsertAtCursor -> {
                     draftKey ?: return@run ActionResult.Inapplicable
-                    var hasDraft = false
-                    DraftRepo.update(draftKey) {
-                        hasDraft = it != null
-                        it?.copy(
-                            textFieldValue = it.textFieldValue.insertAtCursor(args[0])
-                        )
+                    if (DraftRepo.isSendInProgress(draftKey) || composerState.value !is DraftValue) {
+                        return@run ActionResult.Inapplicable
                     }
-                    hasDraft.orActionInapplicable()
+                    if (args[0].isEmpty()) {
+                        ActionResult.Inapplicable
+                    } else {
+                        DraftRepo.ensureDraftState(draftKey).textFieldState.insertAtCursor(args[0])
+                        ActionResult.Success()
+                    }
                 }
 
                 Action.Conversation.ComposerPasteText -> {
                     draftKey ?: return@run ActionResult.Inapplicable
+                    if (DraftRepo.isSendInProgress(draftKey) || composerState.value !is DraftValue) {
+                        return@run ActionResult.Inapplicable
+                    }
                     val content = getStringFromClipboard()
                     if (content.isNullOrBlank()) {
                         ActionResult.Inapplicable
                     } else {
-                        DraftRepo.update(draftKey) {
-                            it?.copy(
-                                textFieldValue = it.textFieldValue.insertAtCursor(content)
-                            ) ?: createDraftValue(
-                                textFieldValue = TextFieldValue(content, TextRange(content.length))
-                            )
-                        }.orActionInapplicable()
+                        DraftRepo.ensureDraftState(draftKey).textFieldState.insertAtCursor(content)
+                        ActionResult.Success()
                     }
                 }
 
                 Action.Conversation.ComposerPasteAttachment -> {
+                    draftKey ?: return@run ActionResult.Inapplicable
+                    if (DraftRepo.isSendInProgress(draftKey) || composerState.value !is DraftValue) {
+                        return@run ActionResult.Inapplicable
+                    }
                     val files = getFilesFromClipboard()
                     if (files.isEmpty() || files.size > 1) {
                         ActionResult.Inapplicable
@@ -2203,7 +2224,7 @@ class ConversationViewModel(
         }
     }
 
-    private fun ActionContext.updateDraftAndFocus(transform: (DraftValue?) -> DraftValue?): ActionResult {
+    private fun ActionContext.updateDraftAndFocus(transform: (DraftAuxState) -> DraftAuxState): ActionResult {
         draftKey ?: return ActionResult.Inapplicable
         forceShowComposer.value = true
         val updated = DraftRepo.update(draftKey, transform = transform)
@@ -2213,6 +2234,31 @@ class ConversationViewModel(
         } else {
             focusResult
         }
+    }
+
+    private fun ActionContext.replaceDraftAndFocus(state: DraftStateWrapper): ActionResult {
+        draftKey ?: return ActionResult.Inapplicable
+        forceShowComposer.value = true
+        val updated = DraftRepo.replace(draftKey, state)
+        val focusResult = focusByRoleUnlessAlreadyFocused(FocusRole.MESSAGE_COMPOSER)
+        return if (updated) {
+            ActionResult.Success()
+        } else {
+            focusResult
+        }
+    }
+
+    private fun prepareJsonTextContent(initial: String = "{\n\n}"): Boolean {
+        draftKey ?: return false
+        var changedText = false
+        DraftRepo.ensureDraftState(draftKey).textFieldState.edit {
+            if (length == 0) {
+                insert(0, initial)
+                changedText = true
+                selection = TextRange((initial.length - 2).coerceAtLeast(0))
+            }
+        }
+        return changedText
     }
 
     val actionProvider = FlatMergedKeyboardActionProvider(
@@ -2280,13 +2326,10 @@ class ConversationViewModel(
         val attachment = buildAttachmentForFile(file, mimeType, isFileAppOwned)
             ?: return@withContext ActionResult.Failure("File does not exist: ${file.absolutePath}")
         DraftRepo.update(draftKey) {
-            it?.copy(
+            it.copy(
                 attachment = attachment,
                 type = DraftType.ATTACHMENT,
                 editEventId = null,
-            ) ?: createDraftValue(
-                attachment = attachment,
-                type = DraftType.ATTACHMENT,
             )
         }
         ActionResult.Success()
@@ -2567,10 +2610,10 @@ class ConversationViewModel(
                             senderProfile = event.senderProfile,
                         )
                         updateDraftAndFocus {
-                            it?.copy(
+                            it.copy(
                                 inReplyTo = inReplyTo,
                                 type = it.type.takeIf { it != DraftType.REACTION } ?: DraftType.TEXT,
-                            ) ?: createDraftValue(inReplyTo = inReplyTo)
+                            )
                         }
                     } ?: ActionResult.Inapplicable
 
@@ -2580,33 +2623,28 @@ class ConversationViewModel(
                         }
                         val eventContent = event.content
                         if (eventContent is MessageContent) {
-                            val draftValue = when (val messageType = eventContent.type) {
-                                is TextLikeMessageType -> createDraftValue(
+                            val draftState = when (val messageType = eventContent.type) {
+                                is TextLikeMessageType -> createInitialDraftReplacementState(
+                                    initialText = messageType.body,
                                     type = DraftType.EDIT,
-                                    textFieldValue = insertTextFieldValue(messageType.body),
                                     editEventId = eventOrTransactionId,
-                                    initialBody = messageType.body,
                                     // Not supported yet, TODO formatted edits?
                                     //htmlBody = messageType.formatted?.body,
                                     //intentionalMentions = // TODO?
                                 )
 
-                                is MessageTypeWithAttachment -> createDraftValue(
+                                is MessageTypeWithAttachment -> createInitialDraftReplacementState(
+                                    initialText = messageType.caption ?: "",
                                     type = DraftType.EDIT_CAPTION,
-                                    textFieldValue = insertTextFieldValue(
-                                        messageType.caption ?: ""
-                                    ),
                                     editEventId = eventOrTransactionId,
-                                    initialBody = messageType.caption ?: "",
                                     // Not supported yet, TODO formatted edits?
                                     //htmlBody = messageType.formattedCaption?.body,
                                 )
 
-                                is GalleryMessageType -> createDraftValue(
+                                is GalleryMessageType -> createInitialDraftReplacementState(
+                                    initialText = messageType.body,
                                     type = DraftType.EDIT_CAPTION,
-                                    textFieldValue = insertTextFieldValue(messageType.body),
                                     editEventId = eventOrTransactionId,
-                                    initialBody = messageType.body,
                                     // Not supported yet, TODO formatted edits?
                                     //htmlBody = messageType.formatted?.body,
                                     //intentionalMentions = // TODO?
@@ -2615,10 +2653,10 @@ class ConversationViewModel(
                                 is LocationMessageType,
                                 is OtherMessageType -> null
                             }
-                            if (draftValue == null) {
+                            if (draftState == null) {
                                 ActionResult.Inapplicable
                             } else {
-                                updateDraftAndFocus { draftValue }
+                                replaceDraftAndFocus(draftState)
                             }
                         } else {
                             ActionResult.Inapplicable
@@ -2633,14 +2671,11 @@ class ConversationViewModel(
                             senderProfile = event.senderProfile,
                         )
                         updateDraftAndFocus {
-                            it?.copy(
+                            it.copy(
                                 inReplyTo = inReplyTo,
                                 type = DraftType.REACTION,
                                 attachment = null,
                                 editEventId = null,
-                            ) ?: createDraftValue(
-                                inReplyTo = inReplyTo,
-                                type = DraftType.REACTION,
                             )
                         }
                     } ?: ActionResult.Inapplicable
@@ -3039,6 +3074,22 @@ class ConversationViewModel(
             )
         }
     }
+
+    fun createInitialDraftReplacementState(
+        initialText: String,
+        type: DraftType,
+        editEventId: EventOrTransactionId? = null,
+    ) = DraftStateWrapper(
+        textFieldState = MatrixMarkdownTextFieldState(
+            initialText = initialText,
+            initialSelection = TextRange(initialText.length)
+        ),
+        auxState = DraftAuxState(
+            type = type,
+            editEventId = editEventId,
+            initialBody = initialText,
+        ),
+    )
 
     fun toggleReaction(eventOrTransactionId: EventOrTransactionId, emoji: String): Boolean {
         // Can only send reactions on the original timeline we had them rendered :(

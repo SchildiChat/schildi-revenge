@@ -81,6 +81,8 @@ kotlin {
             implementation(libs.kodein.emojiKt)
             implementation(libs.ktor.core)
             implementation(libs.beeper.messageformat)
+            implementation(libs.beeper.messageformat.markdown)
+            implementation(libs.beeper.messageformat.composer)
             implementation(libs.vanniktech.blurhash)
             implementation(libs.androidx.room3.runtime)
 

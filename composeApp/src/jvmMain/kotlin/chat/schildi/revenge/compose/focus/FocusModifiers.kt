@@ -33,6 +33,7 @@ import chat.schildi.revenge.DestinationStateHolder
 import chat.schildi.revenge.LocalDestinationState
 import chat.schildi.revenge.actions.ActionProvider
 import chat.schildi.revenge.actions.FocusRole
+import chat.schildi.revenge.actions.FocusState
 import chat.schildi.revenge.actions.KeyboardActionHandler
 import chat.schildi.revenge.actions.LocalKeyboardActionHandler
 import chat.schildi.revenge.actions.actionProvider
@@ -134,6 +135,7 @@ fun Modifier.keyFocusable(
     addMouseFocusable: Boolean = role.allowsFocusable() && actionProvider.primaryAction == null,
     highlight: Boolean = false,
     shape: Shape = RectangleShape,
+    resolveBorderColor: @Composable FocusHighlightType.() -> Color = FocusHighlightType::resolveFocusableBorderColor,
 ): Modifier {
     val keyHandler = LocalKeyboardActionHandler.current
     val destinationState = LocalDestinationState.current
@@ -186,7 +188,7 @@ fun Modifier.keyFocusable(
             destinationState = destinationState,
             actionProvider = actionProvider,
             focusRequester = remember(focusRequester) { FocusRequesterWrapper(focusRequester) },
-        ).focusableItemBackground(highlight, id, keyHandler, shape)
+        ).focusableItemBackground(highlight, id, keyHandler, shape, resolveBorderColor)
 }
 
 @Composable
@@ -195,21 +197,43 @@ private fun Modifier.focusableItemBackground(
     id: Uuid,
     keyHandler: KeyboardActionHandler,
     shape: Shape = RectangleShape,
+    resolveBorderColor: @Composable FocusHighlightType.() -> Color = FocusHighlightType::resolveFocusableBorderColor,
 ): Modifier {
     val state = keyHandler.currentFocusState.collectAsState().value
-    val color = when {
-        customHighlight -> MaterialTheme.scExposures.accentColor
-        state.commandFocus == id -> MaterialTheme.scExposures.commandHint
-        !state.windowFocused -> Color.Transparent
-        state.keyboardFocus == id -> MaterialTheme.colorScheme.onSurfaceVariant
-        else -> Color.Transparent
+    val focusType = when {
+        customHighlight -> FocusHighlightType.CustomHighlight
+        state.commandFocus == id -> FocusHighlightType.CommandFocus
+        !state.windowFocused -> FocusHighlightType.None
+        state.keyboardFocus == id -> FocusHighlightType.KeyboardFocus
+        else -> FocusHighlightType.None
     }
     return border(
         1.dp,
-        color,
+        resolveBorderColor(focusType),
         shape,
     )
 }
+
+enum class FocusHighlightType {
+    CustomHighlight,
+    CommandFocus,
+    KeyboardFocus,
+    None;
+
+    @Composable
+    fun resolveFocusableBorderColor(
+        customHighlight: Color = MaterialTheme.scExposures.accentColor,
+        command: Color = MaterialTheme.scExposures.commandHint,
+        keyboard: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+        none: Color = Color.Transparent
+    ) = when (this) {
+        CustomHighlight -> customHighlight
+        CommandFocus -> command
+        KeyboardFocus -> keyboard
+        None -> none
+    }
+}
+
 
 @Composable
 private fun Modifier.keyFocusableCommon(

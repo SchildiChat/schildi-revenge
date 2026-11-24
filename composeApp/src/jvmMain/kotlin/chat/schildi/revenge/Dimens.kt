@@ -50,6 +50,8 @@ object Dimens {
 
     val animationDurationQuickMs = 50
     fun <T>tween(): TweenSpec<T> = tween(animationDurationQuickMs)
+    val animationDurationMedium = 100
+    fun <T>tweenMedium(): TweenSpec<T> = tween(animationDurationMedium)
     val animationDurationSlowMs = 300
     fun <T>tweenSmooth(): TweenSpec<T> = tween(animationDurationSlowMs)
 
@@ -133,6 +135,9 @@ object Dimens {
         object Composer {
             val buttonWidth = 48.dp
             val buttonHeight = 48.dp
+            val minHeight = 48.dp
+            val innerPadding = PaddingValues(12.dp, 8.dp)
+            val shape = RoundedCornerShape(6.dp)
         }
 
         object MessageSwipe {

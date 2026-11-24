@@ -76,6 +76,7 @@ fun RustStateEventType.map(): StateEventType = when (this) {
     RustStateEventType.RoomPolicy -> StateEventType.RoomPolicy
     RustStateEventType.RoomRetention -> StateEventType.RoomRetention
     RustStateEventType.Bridge, // SC
+    RustStateEventType.BeeperRoomFeatures, // SC
     is RustStateEventType.Custom -> StateEventType.Custom(this.toString())
 }
 

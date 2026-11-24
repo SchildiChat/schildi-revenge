@@ -25,7 +25,7 @@ kdroidfilterKnotify = "0.4.3"
 ktoml = "0.7.1"
 ktor = "3.6.1"
 jsoup = "1.24.1"
-beeperMessageFormat = "e456ae11238598a5bb72642b7f91f5e2057954de"
+beeperMessageFormat = "cefc4047044cb336ea7fd20c1fcc7607c51b88b8"
 dbusJava = "5.2.2"
 clikt = "5.2.0"
 blurhash = "0.3.0"
@@ -82,7 +82,11 @@ kdroidfilter_knotify = { group = "io.github.kdroidfilter", name = "knotify", ver
 kodein-emojiKt = { group = "org.kodein.emoji", name = "emoji-kt", version = "2.5.0" }
 ktor-core = { group = "io.ktor", name = "ktor-client-core", version.ref = "ktor" }
 #beeper-messageformat = { module = "com.beeper.android.messageformat:messageformat", version = "1.0" }
+#beeper-messageformat-markdown = { module = "com.beeper.android.messageformat:markdown", version = "1.0" }
+#beeper-messageformat-composer = { module = "com.beeper.android.messageformat:composer", version = "1.0" }
 beeper-messageformat = { module = "com.github.beeper.matrix-messageformat-compose:messageformat", version.ref = "beeperMessageFormat" }
+beeper-messageformat-markdown = { module = "com.github.beeper.matrix-messageformat-compose:markdown", version.ref = "beeperMessageFormat" }
+beeper-messageformat-composer = { module = "com.github.beeper.matrix-messageformat-compose:composer", version.ref = "beeperMessageFormat" }
 jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
 dbus-java-core = { module = "com.github.hypfvieh:dbus-java-core", version.ref = "dbusJava" }
 dbus-java-transport-native-unixsocket = { module = "com.github.hypfvieh:dbus-java-transport-native-unixsocket", version.ref = "dbusJava" }

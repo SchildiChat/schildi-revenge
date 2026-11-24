@@ -293,7 +293,7 @@ fun IndentionHackFormattedText(
 }
 
 @Composable
-private fun Map<String, InlineImageInfo>.toInlineContent(
+fun Map<String, InlineImageInfo>.toInlineContent(
     textStyle: TextStyle,
     textColor: Color,
 ): Map<String, InlineTextContent> {

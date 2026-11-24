@@ -806,7 +806,7 @@ class InboxViewModel(
         val share = IncomingShare.consume() ?: return
         val draftKey = DraftKey(sessionId, roomId, null)
         GlobalActionsScope.launch(Dispatchers.IO) {
-            applyShare(context, draftKey, share, scPreferencesStore)
+            applyShare(context, draftKey, share)
         }
     }
 

@@ -3,8 +3,15 @@ package chat.schildi.revenge.compose.composer
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +20,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
@@ -23,13 +31,13 @@ import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +47,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import chat.schildi.lib.preferences.ScPrefs
@@ -54,40 +65,47 @@ import chat.schildi.revenge.compose.destination.conversation.event.message.TextL
 import chat.schildi.revenge.compose.focus.keyFocusable
 import chat.schildi.revenge.model.Attachment
 import chat.schildi.lib.preferences.ComposerFormat
+import chat.schildi.lib.preferences.toComposerFormatOrDefault
 import chat.schildi.revenge.compose.destination.conversation.event.message.MessageRenderContext
+import chat.schildi.revenge.compose.destination.conversation.event.message.toInlineContent
+import chat.schildi.revenge.matrixBodyDrawStyle
+import chat.schildi.revenge.matrixBodyFormatter
 import chat.schildi.revenge.model.ComposerRoomInfo
 import chat.schildi.revenge.model.ComposerState
 import chat.schildi.revenge.model.ComposerViewModel
 import chat.schildi.revenge.model.DraftType
 import chat.schildi.revenge.model.DraftValue
+import chat.schildi.revenge.model.toFormattedDraft
+import chat.schildi.theme.LocalMessageStyle
 import chat.schildi.theme.scExposures
 import com.beeper.android.messageformat.MatrixBodyParseResult
+import com.beeper.android.messageformat.composer.MatrixMarkdownTextField
+import com.beeper.android.messageformat.markdown.MarkdownFeature
 import com.beeper.android.messageformat.rememberMatrixFormatInteractionState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
-import org.matrix.rustcomponents.sdk.markdownToHtml
 import shire.res.generated.resources.Res
 import shire.res.generated.resources.action_add_attachment
 import shire.res.generated.resources.action_clear_reply
 import shire.res.generated.resources.action_send
-import shire.res.generated.resources.hint_composer_audio
+import shire.res.generated.resources.hint_composer_audio_caption
 import shire.res.generated.resources.hint_composer_caption
 import shire.res.generated.resources.hint_composer_edit
 import shire.res.generated.resources.hint_composer_edit_caption
 import shire.res.generated.resources.hint_composer_emote
-import shire.res.generated.resources.hint_composer_file
+import shire.res.generated.resources.hint_composer_file_caption
 import shire.res.generated.resources.hint_composer_format_html
 import shire.res.generated.resources.hint_composer_format_markdown
 import shire.res.generated.resources.hint_composer_format_plain
-import shire.res.generated.resources.hint_composer_image
+import shire.res.generated.resources.hint_composer_image_caption
 import shire.res.generated.resources.hint_composer_missing_send_permission
 import shire.res.generated.resources.hint_composer_notice
 import shire.res.generated.resources.hint_composer_reaction
+import shire.res.generated.resources.hint_composer_shortcode
 import shire.res.generated.resources.hint_composer_sticker
-import shire.res.generated.resources.hint_composer_sticker_shortcode
 import shire.res.generated.resources.hint_composer_text
-import shire.res.generated.resources.hint_composer_video
+import shire.res.generated.resources.hint_composer_video_caption
 import shire.res.generated.resources.hint_not_encrypted
 import shire.res.generated.resources.hint_public_room
 import kotlin.math.min
@@ -110,31 +128,27 @@ fun ComposerRow(
     val suggestionsState = viewModel.composerSuggestions.collectAsState().value
     val composerInfo = viewModel.composerRoomInfo.collectAsState().value
     val isSendInProgress = viewModel.isSendInProgress.collectAsState().value
-    val draftTheme = MaterialTheme.scExposures.draftTheme
-    LaunchedEffect(draftTheme) {
-        viewModel.updateDraftTheme(draftTheme)
-    }
     Column(modifier) {
         ComposerSuggestions(
             suggestionsState,
             viewModel::onConfirmSuggestion,
             modifier = Modifier.heightIn(max = 200.dp),
         )
-        if (draftState.inReplyTo != null) {
+        draftState.inReplyTo?.let { inReplyTo ->
             Row(Modifier.padding(horizontal = Dimens.windowPadding), verticalAlignment = Alignment.CenterVertically) {
                 ReplyContent(
-                    draftState.inReplyTo,
+                    inReplyTo,
                     null,
                     Modifier.weight(1f),
                     MessageRenderContext.COMPOSER_IN_REPLY_TO,
                 )
                 ClearButton(Modifier.padding(start = Dimens.horizontalItemPadding)) {
-                    viewModel.onComposerUpdate(draftState.copy(inReplyTo = null))
+                    viewModel.onComposerUpdate(draftState.auxState.copy(inReplyTo = null))
                 }
             }
         }
-        if (draftState.attachment != null) {
-            ComposerAttachment(draftState.attachment, viewModel::clearAttachment)
+        draftState.attachment?.let { attachment ->
+            ComposerAttachment(attachment, viewModel::clearAttachment)
         }
         val bodyValidationError = remember(draftState.rawBody) { draftState.bodyValidationError() }
         if (bodyValidationError != null) {
@@ -149,6 +163,8 @@ fun ComposerRow(
             val actionContext = currentActionContext()
             AnimatedVisibility(
                 draftState.canAddAttachment(),
+                enter = fadeIn(Dimens.tweenMedium()) + expandHorizontally(Dimens.tweenMedium()),
+                exit = fadeOut(Dimens.tweenMedium()) + shrinkHorizontally(Dimens.tweenMedium()),
             ) {
                 WithTooltip(stringResource(Res.string.action_add_attachment)) {
                     ScIconButton(
@@ -171,8 +187,11 @@ fun ComposerRow(
                     }
                 }
             }
-            if (ScPrefs.FORMATTED_COMPOSER_PREVIEW.value() && draftState.format != ComposerFormat.PLAIN) {
-                val content = formattedMessagePreview(draftState)
+            val formatSetting = ScPrefs.PREFERRED_MESSAGE_FORMAT.value().toComposerFormatOrDefault()
+            val format = draftState.formatOverride ?: formatSetting
+            val markdownFeatures = viewModel.roomMarkdownFeatures.collectAsState().value
+            if (ScPrefs.FORMATTED_COMPOSER_PREVIEW.value() && format != ComposerFormat.PLAIN) {
+                val content = formattedMessagePreview(draftState, format, markdownFeatures)
                 TextLikeMessageContent(
                     content,
                     rememberMatrixFormatInteractionState(content),
@@ -186,94 +205,82 @@ fun ComposerRow(
             var isFocused by remember { mutableStateOf(false) }
             val maxLinesFocused = ScPrefs.COMPOSER_MAX_LINES.value()
             val maxLinesUnfocused = ScPrefs.COMPOSER_MAX_LINES_UNFOCUSED.value()
-            TextField(
-                value = draftState.textFieldValue,
-                onValueChange = {
-                    viewModel.onComposerUpdate(draftState.copy(textFieldValue = it))
-                },
-                label = {
-                    val hint = when (draftState.type) {
-                        DraftType.TEXT -> stringResource(Res.string.hint_composer_text).appendComposerFormat(draftState)
-                        DraftType.NOTICE -> stringResource(Res.string.hint_composer_notice).appendComposerFormat(draftState)
-                        DraftType.EMOTE -> stringResource(Res.string.hint_composer_emote).appendComposerFormat(draftState)
-                        DraftType.EDIT -> stringResource(Res.string.hint_composer_edit).appendComposerFormat(draftState)
-                        DraftType.EDIT_CAPTION -> stringResource(Res.string.hint_composer_edit_caption).appendComposerFormat(draftState)
-                        DraftType.REACTION -> stringResource(Res.string.hint_composer_reaction)
-                        DraftType.STICKER -> stringResource(Res.string.hint_composer_sticker_shortcode)
-                        DraftType.ATTACHMENT -> when (draftState.attachment) {
-                            is Attachment.Audio -> stringResource(Res.string.hint_composer_audio)
-                            is Attachment.Generic -> stringResource(Res.string.hint_composer_file)
-                            is Attachment.Image -> stringResource(Res.string.hint_composer_image)
-                            is Attachment.Video -> stringResource(Res.string.hint_composer_video)
-                            null -> stringResource(Res.string.hint_composer_caption)
-                        }.appendComposerFormat(draftState)
-                        DraftType.CUSTOM_EVENT -> draftState.customEventType ?: ""
-                        DraftType.CUSTOM_STATE_EVENT -> {
-                            if (draftState.stateKey == null) {
-                                draftState.customEventType ?: ""
-                            } else {
-                                buildString {
-                                    append(draftState.customEventType ?: "")
-                                    append(" ")
-                                    append(draftState.stateKey)
-                                }
-                            }
-                        }
-                    }
-                    val hintColor = animateColorAsState(
-                        when (draftState.type) {
-                            DraftType.TEXT,
-                            DraftType.EDIT,
-                            DraftType.EDIT_CAPTION,
-                            DraftType.ATTACHMENT -> Color.Unspecified
-                            DraftType.STICKER,
-                            DraftType.REACTION -> MaterialTheme.scExposures.reactHint
-                            DraftType.NOTICE,
-                            DraftType.EMOTE,
-                            DraftType.CUSTOM_EVENT,
-                            DraftType.CUSTOM_STATE_EVENT -> MaterialTheme.scExposures.customEventHint
-                        }
-                    ).value
-                    Row(
-                        horizontalArrangement = Dimens.horizontalArrangement,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        when (draftState.type) {
-                            DraftType.TEXT,
-                            DraftType.NOTICE,
-                            DraftType.EMOTE,
-                            DraftType.ATTACHMENT -> RoomPrivacyIndicator(composerInfo, hintColor)
-                            DraftType.EDIT,
-                            DraftType.EDIT_CAPTION,
-                            DraftType.REACTION,
-                            DraftType.STICKER,
-                            DraftType.CUSTOM_EVENT,
-                            DraftType.CUSTOM_STATE_EVENT -> {}
-                        }
-                        Text(hint, color = hintColor)
-                    }
-                },
+
+            val textColor = MaterialTheme.colorScheme.onSurface
+            val baseTextStyle = LocalMessageStyle.current.textStyle
+            val textStyle = baseTextStyle.copy(
+                color = textColor,
+                fontFamily = if (format == ComposerFormat.HTML) FontFamily.Monospace else baseTextStyle.fontFamily,
+            )
+            val textFieldState = viewModel.textFieldState.collectAsState().value
+            MatrixMarkdownTextField(
+                state = textFieldState,
+                features = if (format == ComposerFormat.MARKDOWN) markdownFeatures else emptySet(),
+                readOnly = isSendInProgress,
                 modifier = Modifier
                     .weight(1f)
-                    .background(MaterialTheme.colorScheme.surface)
-                    .keyFocusable(role = FocusRole.MESSAGE_COMPOSER)
+                    .background(MaterialTheme.colorScheme.surface, Dimens.Conversation.Composer.shape)
+                    .keyFocusable(role = FocusRole.MESSAGE_COMPOSER, shape = Dimens.Conversation.Composer.shape) {
+                        resolveFocusableBorderColor(
+                            keyboard = MaterialTheme.colorScheme.onSurface,
+                            none = if (isFocused) {
+                                MaterialTheme.colorScheme.outline
+                            } else {
+                                MaterialTheme.colorScheme.outlineVariant
+                            },
+                        )
+                    }
                     .onFocusChanged {
                         isFocused = it.isFocused
                     },
-                colors = TextFieldDefaults.colors().copy(
-                    focusedContainerColor = Color.Transparent,
-                    unfocusedContainerColor = Color.Transparent,
-                    disabledContainerColor = Color.Transparent,
-                ),
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Sentences,
                 ),
-                maxLines = if (isFocused) maxLinesFocused else min(maxLinesUnfocused, maxLinesFocused),
-            )
+                lineLimits = TextFieldLineLimits.MultiLine(
+                    maxHeightInLines = if (isFocused) {
+                        maxLinesFocused
+                    } else {
+                        min(maxLinesUnfocused, maxLinesFocused)
+                    }
+                ),
+                textStyle = textStyle,
+                preFormatStyle = MessageFormatDefaults.composerParseStyle,
+                formatter = matrixBodyFormatter(forComposer = true),
+                drawStyle = matrixBodyDrawStyle(forComposer = true),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
+                placeholder = { ComposerPlaceholder(draftState, composerInfo, formatSetting, baseTextStyle) },
+                inlineContent = { result ->
+                    result.toInlineContent(textStyle, textColor)
+                },
+            ) { content ->
+                Column(
+                    modifier = Modifier
+                        .heightIn(min = Dimens.Conversation.Composer.minHeight)
+                        .padding(Dimens.Conversation.Composer.innerPadding),
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    val cachedType = remember { mutableStateOf(draftState.type) }
+                    AnimatedVisibility(
+                        draftState.type.needsComposerLabel(),
+                        enter = expandVertically(Dimens.tween()) + fadeIn(Dimens.tween()),
+                        exit = shrinkVertically(Dimens.tween()) + fadeOut(Dimens.tween()),
+                    ) {
+                        val effectiveType = draftState.type.takeIf { it.needsComposerLabel() } ?: cachedType.value
+                        SideEffect(effectiveType) {
+                            cachedType.value = effectiveType
+                        }
+                        ComposerHint(effectiveType, draftState.customEventType, draftState.stateKey)
+                    }
+                    content()
+                }
+
+            }
             AnimatedVisibility(
                 draftState.type == DraftType.STICKER ||
                         draftState.type == DraftType.TEXT && composerInfo?.canSendStickers == true &&
-                                (draftState.isEmpty() || draftState.isValidSticker)
+                                (draftState.isEmpty() || draftState.isValidSticker),
+                enter = fadeIn(Dimens.tweenMedium()) + expandHorizontally(Dimens.tweenMedium()),
+                exit = fadeOut(Dimens.tweenMedium()) + shrinkHorizontally(Dimens.tweenMedium()),
             ) {
                 WithTooltip(stringResource(Res.string.hint_composer_sticker)) {
                     ScIconButton(
@@ -305,9 +312,7 @@ fun ComposerRow(
                         )
                     }
                 } else if (draftState.type.needsClearButton() && draftState.isEmpty()) {
-                    ClearButton {
-                        viewModel.onComposerUpdate(DraftValue())
-                    }
+                    ClearButton(onClick = viewModel::clearComposer)
                 } else {
                     SendButton(
                         enabled = draftState.canSend() && !isSendInProgress && bodyValidationError == null,
@@ -335,6 +340,25 @@ private fun DraftType.needsClearButton() = when (this) {
     DraftType.CUSTOM_STATE_EVENT -> true
 }
 
+private fun DraftType.needsComposerLabel() = when (this) {
+    DraftType.TEXT,
+    DraftType.ATTACHMENT -> false
+    else -> true
+}
+
+private fun DraftType.needsPrivacyIndicator() = when (this) {
+    DraftType.TEXT,
+    DraftType.NOTICE,
+    DraftType.EMOTE,
+    DraftType.ATTACHMENT -> true
+    DraftType.EDIT,
+    DraftType.EDIT_CAPTION,
+    DraftType.REACTION,
+    DraftType.STICKER,
+    DraftType.CUSTOM_EVENT,
+    DraftType.CUSTOM_STATE_EVENT -> false
+}
+
 @Composable
 private fun BlockedComposer(reason: String, modifier: Modifier = Modifier) {
     Box(
@@ -349,13 +373,19 @@ private fun BlockedComposer(reason: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun String.appendComposerFormat(draftState: DraftValue): String {
+private fun String.appendComposerFormat(
+    preferred: ComposerFormat,
+    forced: ComposerFormat?,
+): String {
     val host = this
+    if (forced != null || preferred == ComposerFormat.MARKDOWN) {
+        return host
+    }
     return buildString {
         append(host)
         append(" (")
         append(
-            when (draftState.format) {
+            when (forced ?: preferred) {
                 ComposerFormat.PLAIN -> stringResource(Res.string.hint_composer_format_plain)
                 ComposerFormat.MARKDOWN -> stringResource(Res.string.hint_composer_format_markdown)
                 ComposerFormat.HTML -> stringResource(Res.string.hint_composer_format_html)
@@ -366,9 +396,107 @@ private fun String.appendComposerFormat(draftState: DraftValue): String {
 }
 
 @Composable
+private fun ComposerHint(
+    type: DraftType,
+    customEventType: String?,
+    stateKey: String?
+) {
+    if (!type.needsComposerLabel()) {
+        return
+    }
+    val hint = when (type) {
+        DraftType.TEXT -> stringResource(Res.string.hint_composer_text)
+        DraftType.NOTICE -> stringResource(Res.string.hint_composer_notice)
+        DraftType.EMOTE -> stringResource(Res.string.hint_composer_emote)
+        DraftType.EDIT -> stringResource(Res.string.hint_composer_edit)
+        DraftType.EDIT_CAPTION -> stringResource(Res.string.hint_composer_edit_caption)
+
+        DraftType.REACTION -> stringResource(Res.string.hint_composer_reaction)
+        DraftType.STICKER -> stringResource(Res.string.hint_composer_sticker)
+        DraftType.ATTACHMENT -> stringResource(Res.string.hint_composer_caption)
+
+        DraftType.CUSTOM_EVENT -> customEventType ?: ""
+        DraftType.CUSTOM_STATE_EVENT -> {
+            if (stateKey == null) {
+                customEventType ?: ""
+            } else {
+                buildString {
+                    append(customEventType ?: "")
+                    append(" ")
+                    append(stateKey)
+                }
+            }
+        }
+    }
+    val hintColor = animateColorAsState(
+        when (type) {
+            DraftType.TEXT,
+            DraftType.ATTACHMENT,
+            DraftType.EDIT,
+            DraftType.EDIT_CAPTION -> MaterialTheme.colorScheme.onSurfaceVariant
+
+            DraftType.STICKER,
+            DraftType.REACTION -> MaterialTheme.scExposures.reactHint
+
+            DraftType.NOTICE,
+            DraftType.EMOTE,
+            DraftType.CUSTOM_EVENT,
+            DraftType.CUSTOM_STATE_EVENT -> MaterialTheme.scExposures.customEventHint
+        }
+    ).value
+    Text(
+        hint,
+        color = hintColor,
+        style = MaterialTheme.typography.labelSmall
+    )
+}
+
+@Composable
+private fun ComposerPlaceholder(
+    draftState: DraftValue,
+    composerInfo: ComposerRoomInfo?,
+    formatSetting: ComposerFormat,
+    style: TextStyle = LocalTextStyle.current,
+) {
+    val hint = when (draftState.type) {
+        DraftType.NOTICE,
+        DraftType.EDIT,
+        DraftType.TEXT -> stringResource(Res.string.hint_composer_text)
+        DraftType.EDIT_CAPTION,
+        DraftType.ATTACHMENT -> when (draftState.attachment) {
+            is Attachment.Audio -> stringResource(Res.string.hint_composer_audio_caption)
+            is Attachment.Generic -> stringResource(Res.string.hint_composer_file_caption)
+            is Attachment.Image -> stringResource(Res.string.hint_composer_image_caption)
+            is Attachment.Video -> stringResource(Res.string.hint_composer_video_caption)
+            null -> stringResource(Res.string.hint_composer_caption)
+        }
+
+        DraftType.REACTION,
+        DraftType.STICKER -> stringResource(Res.string.hint_composer_shortcode)
+
+        else -> null
+    }?.appendComposerFormat(formatSetting, draftState.formatOverride)
+    Row(
+        horizontalArrangement = Dimens.horizontalArrangement,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (draftState.type.needsPrivacyIndicator()) {
+            RoomPrivacyIndicator(composerInfo)
+        }
+        if (hint != null) {
+            Text(
+                hint,
+                style = style,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
 fun RoomPrivacyIndicator(
     composerInfo: ComposerRoomInfo?,
-    hintColor: Color,
+    hintColor: Color = Color.Unspecified,
 ) {
     val tint = if (hintColor == Color.Unspecified) {
         MaterialTheme.colorScheme.onSurfaceVariant
@@ -421,24 +549,23 @@ fun ClearButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
 }
 
 @Composable
-fun formattedMessagePreview(draft: DraftValue): MatrixBodyParseResult {
+fun formattedMessagePreview(
+    draft: DraftValue,
+    format: ComposerFormat,
+    formattingFeatures: Set<MarkdownFeature>,
+): MatrixBodyParseResult {
     val preview = remember { mutableStateOf<MatrixBodyParseResult?>(null) }
-    LaunchedEffect(draft.rawBody, draft.format) {
+    val editorContent = draft.textContent
+    val rawBody = editorContent.text.trim()
+    LaunchedEffect(editorContent, format, formattingFeatures) {
         withContext(Dispatchers.IO) {
             val parser = MessageFormatDefaults.parser
-            val parseStyle = MessageFormatDefaults.parseStyle
-            val allowRoomMention = draft.hasRoomMention
-            val messageContent = when (draft.format) {
-                ComposerFormat.HTML -> parser.parseHtml(draft.htmlBody ?: "", parseStyle, allowRoomMention = allowRoomMention)
-                ComposerFormat.PLAIN -> parser.parsePlaintext(draft.body, parseStyle, allowRoomMention = allowRoomMention)
-                ComposerFormat.MARKDOWN -> {
-                    val body = draft.body
-                    val html = markdownToHtml(body) ?: body
-                    parser.parseHtml(html, parseStyle, allowRoomMention = allowRoomMention)
-                }
-            }
-            preview.value = messageContent
+            val parseStyle = MessageFormatDefaults.composerParseStyle
+            val parsedDraft = editorContent.toFormattedDraft(format, formattingFeatures)
+            preview.value = parsedDraft.formattedBody?.let {
+                parser.parseHtml(it, parseStyle, allowRoomMention = parsedDraft.mentionsRoom)
+            } ?: parser.parsePlaintext(parsedDraft.body, parseStyle, allowRoomMention = parsedDraft.mentionsRoom)
         }
     }
-    return preview.value ?: MatrixBodyParseResult(draft.rawBody)
+    return preview.value ?: MatrixBodyParseResult(rawBody)
 }

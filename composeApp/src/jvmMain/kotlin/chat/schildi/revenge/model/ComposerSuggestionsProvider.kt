@@ -1,7 +1,5 @@
 package chat.schildi.revenge.model
 
-import androidx.compose.ui.text.input.TextFieldValue
-import chat.schildi.matrixsdk.ImagePack
 import chat.schildi.matrixsdk.ImagePackImageSource
 import chat.schildi.matrixsdk.ImagePackWithSource
 import chat.schildi.revenge.actions.UserIdSuggestionsProvider
@@ -29,10 +27,10 @@ class ComposerSuggestionsProvider(
         if (query !is DraftValue) {
             return@combine ComposerSuggestionsState()
         }
-        val currentCompletionEntity = query.textFieldValue.getCurrentCompletionEntity()?.text
+        val currentCompletionEntity = query.getCurrentCompletionEntity()?.text
         // Don't suggest completions if we're in a draft span already
-        val cursorRange = query.textFieldValue.selection
-        if (query.spans.any { it.end == cursorRange.start || it.textRange.intersects(cursorRange) }) {
+        val cursorRange = query.textSelection
+        if (query.textContent.entities.any { it.end == cursorRange.start || it.textRange.intersects(cursorRange) }) {
             return@combine ComposerSuggestionsState()
         }
         when {
@@ -123,20 +121,20 @@ data class CompletionEntity(
         get() = IntRange(start, end-1)
 }
 
-fun TextFieldValue.getCurrentCompletionEntity(): CompletionEntity? {
-    val cursor = selection.max
+fun DraftValue.getCurrentCompletionEntity(): CompletionEntity? {
+    val cursor = textSelection.max
     if (cursor <= 0) return null
-    val textBeforeCursor = text.substring(0, cursor)
+    val textBeforeCursor = textContent.text.substring(0, cursor)
     if (textBeforeCursor.isBlank()) {
         return null
     }
-    val startIndex = if (selection.min != cursor) {
-        selection.min
+    val startIndex = if (textSelection.min != cursor) {
+        textSelection.min
     } else {
         val lastWhitespace = textBeforeCursor.indexOfLast { it.isWhitespace() }
         lastWhitespace + 1
     }
-    val completionText = text.substring(startIndex, cursor)
+    val completionText = textContent.text.substring(startIndex, cursor)
     if (completionText.isBlank()) {
         return null
     }

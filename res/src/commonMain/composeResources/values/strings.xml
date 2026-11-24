@@ -245,11 +245,16 @@
     <string name="hint_composer_reaction">React</string>
     <string name="hint_composer_sticker">Sticker</string>
     <string name="hint_composer_sticker_shortcode">Sticker shortcode</string>
+    <string name="hint_composer_shortcode">Shortcode</string>
     <string name="hint_composer_caption">Attachment caption</string>
     <string name="hint_composer_image">Image</string>
+    <string name="hint_composer_image_caption">Image caption</string>
     <string name="hint_composer_video">Video</string>
+    <string name="hint_composer_video_caption">Video caption</string>
     <string name="hint_composer_audio">Audio message</string>
+    <string name="hint_composer_audio_caption">Audio caption</string>
     <string name="hint_composer_file">File attachment</string>
+    <string name="hint_composer_file_caption">File caption</string>
     <string name="hint_composer_format_plain">plaintext</string>
     <string name="hint_composer_format_markdown">Markdown</string>
     <string name="hint_composer_format_html">HTML</string>
