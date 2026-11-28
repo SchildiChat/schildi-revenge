@@ -56,6 +56,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import org.matrix.rustcomponents.sdk.RecentEmoji
 import org.matrix.rustcomponents.sdk.RoomImagePackStateEvent
 import java.util.Optional
 
@@ -148,6 +149,7 @@ interface MatrixClient : ClientUrlContentFetcher {
     suspend fun setRoomAccountData(roomId: RoomId, eventType: String, content: String): Result<Unit>
     suspend fun getUrlPreviewJson(url: String): String
     suspend fun getMutualRooms(userId: UserId, from: String? = null): Result<MutualRoomsPagedInfo>
+    suspend fun getRecentEmojiUsages(): Result<List<RecentEmoji>>
     suspend fun shutdownClient()
     // SC end
 

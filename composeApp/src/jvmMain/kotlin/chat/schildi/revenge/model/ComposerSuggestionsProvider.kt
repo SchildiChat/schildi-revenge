@@ -3,6 +3,8 @@ package chat.schildi.revenge.model
 import chat.schildi.matrixsdk.ImagePackImageSource
 import chat.schildi.matrixsdk.ImagePackWithSource
 import chat.schildi.revenge.actions.UserIdSuggestionsProvider
+import chat.schildi.revenge.compose.util.EmojiUtil.containsOnlyEmojis
+import chat.schildi.revenge.compose.util.EmojiUtil.findSingleEmoji
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -11,30 +13,32 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import org.kodein.emoji.Emoji
 import org.kodein.emoji.list
+import org.matrix.rustcomponents.sdk.RecentEmoji
+
+private val emojiCatalog by lazy {
+    Emoji.list().map { ComposerEmojiSuggestion(it.details.string, it.details.aliases, it.details.description) }
+}
 
 class ComposerSuggestionsProvider(
     queryFlow: Flow<ComposerState>,
     userIdSuggestionsProvider: UserIdSuggestionsProvider,
     canPingRoomFlow: Flow<Boolean>,
     imagePackFlow: Flow<List<ImagePackWithSource>?>,
+    recentEmojiFlow: Flow<List<RecentEmoji>>,
 ) {
     private val rawSuggestions = combine(
         queryFlow,
         userIdSuggestionsProvider.userIdInRoomSuggestions,
         canPingRoomFlow,
         imagePackFlow,
-    ) { query, userIds, canPingRoom, imagePacks ->
+        recentEmojiFlow,
+    ) { query, userIds, canPingRoom, imagePacks, recentEmojis ->
         if (query !is DraftValue) {
             return@combine ComposerSuggestionsState()
         }
         val currentCompletionEntity = query.getCurrentCompletionEntity()?.text
-        // Don't suggest completions if we're in a draft span already
-        val cursorRange = query.textSelection
-        if (query.textContent.entities.any { it.end == cursorRange.start || it.textRange.intersects(cursorRange) }) {
-            return@combine ComposerSuggestionsState()
-        }
+            ?: return@combine ComposerSuggestionsState()
         when {
-            currentCompletionEntity == null -> ComposerSuggestionsState()
             currentCompletionEntity.startsWith("@") && query.allowsMention -> {
                 val search = currentCompletionEntity.substring(1)
                 // Mentions
@@ -60,10 +64,18 @@ class ComposerSuggestionsProvider(
                 query.type == DraftType.STICKER ||
                 query.type == DraftType.REACTION -> {
                 val shortcodePrefix = currentCompletionEntity.removePrefix(":")
+
+                // Recent emojis
+                if (query.allowsCustomEmote && shortcodePrefix.isBlank()) {
+                    val suggestions = recentEmojis.mapNotNull { (emoji, _) ->
+                        recentEmojiSuggestion(emoji)
+                    }.distinctBy { it.value }
+                    return@combine ComposerSuggestionsState(suggestions.toImmutableList())
+                }
+
                 // Emojis
                 val emojiSuggestion = if (query.allowsCustomEmote) {
-                    Emoji.list().filter { it.details.aliases.any { it.contains(shortcodePrefix, ignoreCase = true) } }
-                        .map { ComposerEmojiSuggestion(it.details.string, it.details.aliases, it.details.description) }
+                    emojiCatalog.filter { it.aliases.any { it.contains(shortcodePrefix, ignoreCase = true) } }
                 } else {
                     emptyList()
                 }
@@ -86,7 +98,11 @@ class ComposerSuggestionsProvider(
                     }
                 }.orEmpty()
                 // Combined
-                val suggestionsSorted = (emojiSuggestion + customEmoteSuggestions).sortedBy {
+                val usageCounts = recentEmojis.associate { it.emoji to it.count }
+                val byUsage = compareByDescending<ComposerSuggestion> {
+                    if (it is ComposerEmojiSuggestion) usageCounts[it.value] ?: 0uL else 0uL
+                }
+                val suggestionsSorted = (emojiSuggestion + customEmoteSuggestions).sortedWith(byUsage.thenBy {
                     val keys = when (it) {
                         is ComposerCustomEmoteSuggestion -> listOfNotNull(it.shortcode, it.image.body)
                         is ComposerEmojiSuggestion -> it.aliases
@@ -95,12 +111,12 @@ class ComposerSuggestionsProvider(
                     keys.minOf {
                         it.indexOf(shortcodePrefix).takeIf { it >= 0 } ?: Int.MAX_VALUE
                     }
-                }
+                })
                 ComposerSuggestionsState(suggestionsSorted.toImmutableList())
             }
             else -> ComposerSuggestionsState()
         }
-    }.flowOn(Dispatchers.IO)
+    }.flowOn(Dispatchers.Default)
 
     val currentSelection = MutableStateFlow<ComposerSuggestion?>(null)
 
@@ -109,7 +125,7 @@ class ComposerSuggestionsProvider(
         currentSelection,
     ) { state, selection ->
         state.copy(selectedSuggestion = selection.takeIf { state.suggestions.contains(it) })
-    }.flowOn(Dispatchers.IO)
+    }.flowOn(Dispatchers.Default)
 }
 
 data class CompletionEntity(
@@ -122,6 +138,13 @@ data class CompletionEntity(
 }
 
 fun DraftValue.getCurrentCompletionEntity(): CompletionEntity? {
+    // Don't suggest completions if we're in a draft span already
+    if (textContent.entities.any { it.end == textSelection.start || it.textRange.intersects(textSelection) }) {
+        return null
+    }
+    if (type == DraftType.REACTION && textContent.text.isBlank()) {
+        return CompletionEntity(0, textContent.text.length, "")
+    }
     val cursor = textSelection.max
     if (cursor <= 0) return null
     val textBeforeCursor = textContent.text.substring(0, cursor)
@@ -139,4 +162,15 @@ fun DraftValue.getCurrentCompletionEntity(): CompletionEntity? {
         return null
     }
     return CompletionEntity(startIndex, cursor, completionText)
+}
+
+private fun recentEmojiSuggestion(value: String): ComposerEmojiSuggestion? {
+    val details = value.findSingleEmoji()?.details
+    if (details == null && (value.isBlank() || !value.containsOnlyEmojis())) return null
+
+    val description = details?.description ?: value.takeIf { it.codePointCount(0, it.length) == 1 }
+        ?.let { Character.getName(it.codePointAt(0)) }
+        ?.lowercase()
+        ?.replaceFirstChar { it.titlecase() }
+    return ComposerEmojiSuggestion(value, details?.aliases.orEmpty(), description)
 }

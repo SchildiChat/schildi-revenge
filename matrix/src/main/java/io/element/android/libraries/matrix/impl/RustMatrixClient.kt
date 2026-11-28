@@ -506,6 +506,11 @@ class RustMatrixClient(
             innerClient.getMutualRooms(userId.value, from).map()
         }
     }
+    override suspend fun getRecentEmojiUsages() = withContext(sessionDispatcher) {
+        runCatchingExceptions {
+            innerClient.getRecentEmojis()
+        }
+    }
     override suspend fun shutdownClient() = destroy()
     // SC additions end
 

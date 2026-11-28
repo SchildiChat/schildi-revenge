@@ -3,11 +3,16 @@ package chat.schildi.revenge.compose.util
 import androidx.compose.ui.text.AnnotatedString
 import com.beeper.android.messageformat.InlineImageInfo
 import com.beeper.android.messageformat.MatrixBodyAnnotations
+import org.kodein.emoji.Emoji
 import org.kodein.emoji.EmojiFinder
 import org.kodein.emoji.findEmoji
 
 object EmojiUtil {
     private val finder = EmojiFinder()
+
+    fun String.findSingleEmoji(): Emoji? = finder.findEmoji(this).firstOrNull()
+        ?.takeIf { it.start == 0 && it.end == length }
+        ?.emoji
 
     fun String.containsOnlyEmojis(): Boolean {
         var index = 0

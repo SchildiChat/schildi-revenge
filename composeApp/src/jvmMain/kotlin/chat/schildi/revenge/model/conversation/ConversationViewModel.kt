@@ -190,6 +190,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -1044,6 +1045,14 @@ class ConversationViewModel(
         roomFeatures?.formatting?.toSupportedMarkdownFeatures() ?: MarkdownFeature.ALL
     }.stateIn(viewModelScope, SharingStarted.Eagerly, MarkdownFeature.ALL)
 
+    // May consider to update these more live at some point... if we care
+    private val recentEmojis = clientFlow.mapLatest { client ->
+        client?.getRecentEmojiUsages()
+            ?.onFailure { log.w("Failed to load recent emojis", it) }
+            ?.getOrNull()
+            .orEmpty()
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     private val composerSuggestionsProvider = ComposerSuggestionsProvider(
         queryFlow = composerState,
         userIdSuggestionsProvider = this,
@@ -1053,6 +1062,7 @@ class ConversationViewModel(
             Boolean::and,
         ),
         imagePackFlow = imagePacks,
+        recentEmojiFlow = recentEmojis,
     )
     override val composerSuggestions: StateFlow<ComposerSuggestionsState> =
         composerSuggestionsProvider.suggestionsState
