@@ -55,6 +55,7 @@ import chat.schildi.revenge.config.keybindings.KeyTrigger
 import chat.schildi.revenge.media.MediaDownloadRepo
 import chat.schildi.revenge.model.Attachment
 import chat.schildi.revenge.model.CheckpointLoadState
+import chat.schildi.revenge.model.ComposerEmojiSuggestion
 import chat.schildi.revenge.model.ComposerRoomInfo
 import chat.schildi.revenge.model.ComposerState
 import chat.schildi.revenge.model.ComposerSuggestion
@@ -1537,6 +1538,14 @@ class ConversationViewModel(
                 entity = buildDraftEntity,
                 textAfter = if (shouldAppendSpace) " " else "",
             )
+        }
+        if (suggestion is ComposerEmojiSuggestion) {
+            clientFlow.value?.let { client ->
+                client.sessionCoroutineScope.launch {
+                    client.addRecentEmoji(suggestion.value)
+                        .onFailure { log.w("Failed to record recent emoji", it) }
+                }
+            }
         }
         return true
     }
