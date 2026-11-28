@@ -435,4 +435,7 @@
     <string name="pref_pin_invites">Fixar convites</string>
     <string name="pref_pin_invites_summary">Mostrar convites acima de outras conversas</string>
     <string name="notification_channel_group_noisy_messages">Mensagens de conversa barulhentas</string>
+    <string name="pref_hide_invite_avatars_title">Ocultar avatares de convites</string>
+    <string name="pref_category_moderation_safety">Moderação &amp; segurança</string>
+    <string name="hint_federation">Federação</string>
 </resources>
