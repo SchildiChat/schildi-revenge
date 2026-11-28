@@ -124,7 +124,16 @@ class ComposerSuggestionsProvider(
         rawSuggestions,
         currentSelection,
     ) { state, selection ->
-        state.copy(selectedSuggestion = selection.takeIf { state.suggestions.contains(it) })
+        state.copy(
+            // Ensure this selection is still relevant by looking up again, clearing if no longer applicable
+            selectedSuggestion = selection?.let { selected ->
+                state.suggestions.firstOrNull { it.renderKey == selected.renderKey }.also {
+                    if (it == null) {
+                        currentSelection.compareAndSet(selection, null)
+                    }
+                }
+            }
+        )
     }.flowOn(Dispatchers.Default)
 }
 
