@@ -438,4 +438,7 @@
     <string name="pref_hide_invite_avatars_title">Ocultar avatares de convites</string>
     <string name="pref_category_moderation_safety">Moderação &amp; segurança</string>
     <string name="hint_federation">Federação</string>
+    <string name="pref_hide_media_always_short">Sempre</string>
+    <string name="threads_title">Tópicos</string>
+    <string name="action_show_threads">Mostrar tópicos</string>
 </resources>
