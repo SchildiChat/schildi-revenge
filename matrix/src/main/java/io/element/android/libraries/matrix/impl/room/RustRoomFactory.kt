@@ -30,8 +30,14 @@ import io.element.android.services.analytics.api.AnalyticsService
 import io.element.android.services.analytics.api.recordTransaction
 import io.element.android.services.analyticsproviders.api.recordChildTransaction
 import io.element.android.services.toolbox.api.systemclock.SystemClock
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -65,25 +71,40 @@ class RustRoomFactory(
     private val analyticsService: AnalyticsService,
 ) {
     private val dispatcher = dispatchers.computation.limitedParallelism(1)
-    private val mutex = Mutex()
+    //private val mutex = Mutex()
+    private val supervisorJob = SupervisorJob() // SC: don't need mutex for everything, if all we need is checking for destroy
     private val isDestroyed: AtomicBoolean = AtomicBoolean(false)
 
-    suspend fun destroy() {
-        withContext(NonCancellable + dispatcher) {
-            mutex.withLock {
-                Timber.d("Destroying room factory")
-                isDestroyed.set(true)
-            }
+    // SC: supervisor / cancellable + join, instead of mutex. Name is not exactly correct but allows us to keep return@block names the same
+    private suspend fun <T> withLock(block: suspend () -> T): T {
+        val callerContext = currentCoroutineContext()
+        callerContext.ensureActive()
+        val lookup = CoroutineScope(callerContext + supervisorJob + dispatcher).async { block() }
+        try {
+            return lookup.await()
+        } finally {
+            // Propagate caller cancellations
+            lookup.cancel()
         }
     }
 
-    suspend fun getBaseRoom(roomId: RoomId): RustBaseRoom? = withContext(dispatcher) {
-        mutex.withLock {
+    suspend fun destroy() {
+        withContext(NonCancellable + dispatcher) {
+            //mutex.withLock {
+                Timber.d("Destroying room factory")
+                isDestroyed.set(true)
+                supervisorJob.cancelAndJoin()
+            //}
+        }
+    }
+
+    suspend fun getBaseRoom(roomId: RoomId): RustBaseRoom? /*= withContext(dispatcher)*/ {
+        return /*mutex.*/withLock {
             if (isDestroyed.get()) {
                 Timber.d("Room factory is destroyed, returning null for $roomId")
-                return@withContext null
+                return@withLock null
             }
-            val room = awaitRoomInRoomList(roomId) ?: return@withContext null
+            val room = awaitRoomInRoomList(roomId) ?: return@withLock null
             getBaseRoom(sdkRoom = room, roomInfo = room.roomInfo())
         }
     }
@@ -100,11 +121,11 @@ class RustRoomFactory(
         sessionCoroutineScope = sessionCoroutineScope,
     )
 
-    suspend fun getJoinedRoomOrPreview(roomId: RoomId, serverNames: List<String>, /* SC */ scTimelineFilterSettings: ScTimelineFilterSettings): GetRoomResult? = withContext(dispatcher) {
-        mutex.withLock {
+    suspend fun getJoinedRoomOrPreview(roomId: RoomId, serverNames: List<String>, /* SC */ scTimelineFilterSettings: ScTimelineFilterSettings): GetRoomResult? /*= withContext(dispatcher)*/ {
+        return /*mutex.*/withLock {
             if (isDestroyed.get()) {
                 Timber.d("Room factory is destroyed, returning null for $roomId")
-                return@withContext null
+                return@withLock null
             }
 
             val sdkRoom = awaitRoomInRoomList(roomId) ?: return@withLock null
@@ -169,6 +190,7 @@ class RustRoomFactory(
                     val preview = try {
                         sdkRoom.previewRoom(via = serverNames)
                     } catch (e: Exception) {
+                        if (e is CancellationException) throw e // SC
                         Timber.e(e, "Failed to get room preview for $roomId")
                         return@recordTransaction null
                     }
