@@ -23,7 +23,9 @@ A clear and concise description of what you want to happen.
 A clear and concise description of any alternative solutions or features you've considered.
 
 **Platform**
-Which platforms do you expect this feature to apply to? (Select multiple if possible)
+On which platforms would it be possible to implement this feature?
+(Select all unless this depends on certain OS features that aren't common to all platforms)
+
 - [ ] Desktop
 - [ ] Android
 
