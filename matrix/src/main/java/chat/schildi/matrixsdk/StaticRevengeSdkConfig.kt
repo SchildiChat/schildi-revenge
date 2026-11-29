@@ -1,6 +1,37 @@
 package chat.schildi.matrixsdk
 
-// Stuff we need a reboot for to apply
+import chat.schildi.lib.preferences.ScPreferencesStore
+import chat.schildi.lib.preferences.ScPrefs
+import chat.schildi.lib.preferences.safeLookup
+import kotlinx.coroutines.flow.first
+import java.util.concurrent.atomic.AtomicReference
+
+data class ClientCreationSettings(
+    val sqlitePoolLimit: UInt,
+)
+
+fun ScPreferencesStore.clientCreationSettingsFlow() = combinedSettingFlow { lookup ->
+    ClientCreationSettings(
+        sqlitePoolLimit = ScPrefs.SDK_SQLITE_MAX_POOL_SIZE.safeLookup(lookup).toUInt(),
+    )
+}
+
 object StaticRevengeSdkConfig {
-    var sqlitePoolLimit = 8u
+    private val settings = AtomicReference<ClientCreationSettings?>()
+
+    val clientCreationSettings: ClientCreationSettings? get() = settings.get()
+
+    internal fun requireClientCreationSettings(): ClientCreationSettings = checkNotNull(clientCreationSettings) {
+        "Client creation settings must be loaded before constructing builders"
+    }
+
+    fun applyClientCreationSettings(value: ClientCreationSettings) {
+        settings.set(value)
+    }
+
+    suspend fun getOrLoad(preferences: ScPreferencesStore): ClientCreationSettings {
+        settings.get()?.let { return it }
+        val loaded = preferences.clientCreationSettingsFlow().first()
+        return if (settings.compareAndSet(null, loaded)) loaded else requireClientCreationSettings()
+    }
 }

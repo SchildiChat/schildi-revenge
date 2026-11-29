@@ -1,6 +1,7 @@
 package chat.schildi.revenge
 
 import chat.schildi.matrixsdk.StaticRevengeSdkConfig
+import chat.schildi.matrixsdk.clientCreationSettingsFlow
 import chat.schildi.revenge.preferences.RevengePrefs
 import chat.schildi.lib.preferences.ScPrefs
 import chat.schildi.revenge.actions.AbstractAppMessage
@@ -20,8 +21,8 @@ import chat.schildi.revenge.model.asCheckpointLoadedOrPending
 import chat.schildi.revenge.store.AppStateStore
 import chat.schildi.revenge.util.throttleLatest
 import co.touchlab.kermit.Logger
-import coil3.PlatformContext
 import dev.zacsweers.metro.createGraphFactory
+import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.x.di.AppGraph
 import kotlinx.collections.immutable.persistentHashMapOf
@@ -29,6 +30,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -38,6 +40,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.combineTransform
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -114,16 +117,7 @@ object UiState {
         }
         .stateIn(scope, SharingStarted.Eagerly, null)
 
-    private val sdkSqlitePoolSize = RevengePrefs
-        .settingFlow(ScPrefs.SDK_SQLITE_MAX_POOL_SIZE)
-        .distinctUntilChanged()
-        .onEach {
-            val safeValue = ScPrefs.SDK_SQLITE_MAX_POOL_SIZE.coerceValue(it).toUInt()
-            log.d { "Setting SDK sqlite max pool size=$safeValue" }
-            StaticRevengeSdkConfig.sqlitePoolLimit = safeValue
-        }
-        .stateIn(scope, SharingStarted.Eagerly, null)
-
+    private val clientCreationSettings = RevengePrefs.clientCreationSettingsFlow().throttleLatest(10_000)
 
     val hasInboxOpen = platformWindowManager.windows.flatMerge(
         map = {
@@ -173,19 +167,27 @@ object UiState {
         it.map { SessionId(it.userId) }
     }.distinctUntilChanged()
 
-    val matrixClients = combine(
+    val matrixClients = combineTransform(
         disabledSessions,
         appGraph.sessionStore.sessionsFlow(),
-    ) { disabled, allSessions ->
-        // Need to block on client config being ready first
-        val initialDbPoolSize = sdkSqlitePoolSize.first { it != null}
+        clientCreationSettings,
+    ) { disabled, allSessions, settings ->
         val persistedSessions = allSessions.filter { SessionId(it.userId) !in disabled }
         globalLoadState.addExpected(
             *persistedSessions.map { LoadCheckPoint.Client(SessionId(it.userId)) }.toTypedArray()
         )
         val startTs = System.currentTimeMillis()
-        log.i("Restoring ${persistedSessions.size} sessions; per-account SDK DB max pool size: $initialDbPoolSize")
+        log.i("Restoring ${persistedSessions.size} sessions; client creation settings: $settings")
         val sessions = appGraph.sessionCache.runBatchRestore {
+            if (StaticRevengeSdkConfig.clientCreationSettings != settings) {
+                val clients = appGraph.sessionCache.matrixClients.value
+                emit(persistentHashMapOf())
+                withContext(NonCancellable) {
+                    appGraph.sessionCache.removeAll()
+                    shutdownClients(clients)
+                    StaticRevengeSdkConfig.applyClientCreationSettings(settings)
+                }
+            }
             val sessionJobs = persistedSessions.map { sessionData ->
                 scope.async {
                     val sessionId = SessionId(sessionData.userId)
@@ -218,7 +220,7 @@ object UiState {
             clearSplashScreen(destination)
             _initialClientRestoreComplete.value = true
         }
-        sessions.associateBy { it.sessionId }.toPersistentHashMap()
+        emit(sessions.associateBy { it.sessionId }.toPersistentHashMap())
     }.stateIn(scope, SharingStarted.Eagerly, persistentHashMapOf())
 
     val combinedSessions: CombinedSessions = matrixClients.map {
@@ -445,14 +447,18 @@ object UiState {
     }
 
     private suspend fun shutdownClients() {
-        val clients = matrixClients.value
+        val clients = matrixClients.value.values
         disabledSessions.update { it + currentValidSessionIds.value?.map(::SessionId).orEmpty() }
         appGraph.sessionCache.removeAll()
-        clients.forEach { (sessionId, client) ->
+        shutdownClients(clients)
+    }
+
+    private suspend fun shutdownClients(clients: Collection<MatrixClient>) {
+        clients.forEach { client ->
             try {
                 client.shutdownClient()
             } catch (e: Exception) {
-                log.e("Failed to shutdown client $sessionId", e)
+                log.e("Failed to shutdown client ${client.sessionId}", e)
             }
         }
     }

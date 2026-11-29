@@ -39,7 +39,7 @@ class RustSqliteStoreBuilder(
         dataPath = sessionPaths.fileDirectory.absolutePath,
         cachePath = sessionPaths.cacheDirectory.absolutePath,
     ).journalSizeLimit(25.megaBytes.into(ByteUnit.BYTES).toUInt())
-        .poolMaxSize(StaticRevengeSdkConfig.sqlitePoolLimit) // SC: don't scale by CPU count, I have too many of those and can run into too many FD issues
+        .poolMaxSize(StaticRevengeSdkConfig.requireClientCreationSettings().sqlitePoolLimit) // SC: don't scale by CPU count, I have too many of those and can run into too many FD issues
 
     override fun secret(clientSecret: ClientSecret?): SqliteStoreBuilder {
         when (clientSecret) {

@@ -8,6 +8,8 @@
 
 package io.element.android.libraries.matrix.impl
 
+import chat.schildi.lib.preferences.ScPreferencesStore
+import chat.schildi.matrixsdk.StaticRevengeSdkConfig
 import dev.zacsweers.metro.Inject
 import io.element.android.features.enterprise.api.ClientBuilderEnterpriseHook
 import io.element.android.libraries.androidutils.crypto.ClientSecret
@@ -65,6 +67,7 @@ class RustMatrixClientFactory(
     private val sqliteStoreBuilderProvider: SqliteStoreBuilderProvider,
     private val clientBuilderEnterpriseHook: ClientBuilderEnterpriseHook,
     private val innerMatrixClientFactory: RustMatrixClient.Factory,
+    private val scPreferencesStore: ScPreferencesStore,
 ) {
     /**
      * Create a new [RustClientSessionDelegate]. Each client must have its own instance, since the delegate
@@ -156,6 +159,7 @@ class RustMatrixClientFactory(
         sessionDelegate: ClientSessionDelegate,
         autoEnableEncryption: Boolean,
     ): ClientBuilder {
+        StaticRevengeSdkConfig.getOrLoad(scPreferencesStore) // SC
         return clientBuilderProvider.provide()
             .run {
                 sqliteStoreBuilderProvider.provide(sessionPaths)
