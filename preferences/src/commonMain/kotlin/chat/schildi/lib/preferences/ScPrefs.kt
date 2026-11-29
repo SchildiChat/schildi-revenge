@@ -33,6 +33,7 @@ import shire.res.generated.resources.pref_auto_mark_read_trigger_live
 import shire.res.generated.resources.pref_auto_mark_read_trigger_never
 import shire.res.generated.resources.pref_auto_mark_read_trigger_room_close
 import shire.res.generated.resources.pref_auto_mark_read_trigger_title
+import shire.res.generated.resources.pref_automatic_back_pagination_title
 import shire.res.generated.resources.pref_black_theme_summary
 import shire.res.generated.resources.pref_black_theme_title
 import shire.res.generated.resources.pref_category_conversation
@@ -576,6 +577,7 @@ object ScPrefs {
 
     // Misc
     val SHOW_ADVANCED_ROOM_CREATION_PARAMETERS = ScBoolPref("SHOW_ADVANCED_ROOM_CREATION_PARAMETERS", false, Res.string.pref_show_advanced_room_creation_parameters_title, Res.string.pref_show_advanced_room_creation_parameters_summary)
+    val AUTOMATIC_BACK_PAGINATION = ScBoolPref("AUTOMATIC_BACK_PAGINATION", false, Res.string.pref_automatic_back_pagination_title)
 
     // Advanced / low-level stuff
     val SKIKO_VSYNC = ScBoolPref("SKIKO_VSYNC", true, Res.string.pref_skiko_vsync_title, Res.string.pref_skiko_vsync_summary, requiresWindowRecreation = true, supportedOnPlatform = scPrefPlatformSupport.desktopOnly)
@@ -586,6 +588,7 @@ object ScPrefs {
             DEV_QUICK_OPTIONS,
             SHOW_DEV_INFOS,
             VIEW_HIDDEN_EVENTS,
+            AUTOMATIC_BACK_PAGINATION,
             ALWAYS_SHOW_SDK_UNREAD_LINE,
             FORCE_OPEN_AT_UNREAD,
             RENDER_SPACE_ORDER_KEYS,

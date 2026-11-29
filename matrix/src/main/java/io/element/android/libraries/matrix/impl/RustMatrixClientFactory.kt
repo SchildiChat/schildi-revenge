@@ -105,7 +105,7 @@ class RustMatrixClientFactory(
             autoEnableEncryption = true,
         )
             .homeserverUrl(sessionData.homeserverUrl)
-            .enableAutomaticBackPagination(featureFlagService.isFeatureEnabled(FeatureFlags.AutomaticBackPagination))
+            .enableAutomaticBackPagination(StaticRevengeSdkConfig.requireClientCreationSettings().enableAutomaticBackPagination /*featureFlagService.isFeatureEnabled(FeatureFlags.AutomaticBackPagination)*/)
             .let {
                 (clientBuilderEnterpriseHook.beforeClientCreationWithSession(
                     clientBuilder = RustMatrixClientBuilder(it),
