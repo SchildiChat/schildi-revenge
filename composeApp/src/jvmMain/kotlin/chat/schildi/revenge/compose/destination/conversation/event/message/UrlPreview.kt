@@ -51,6 +51,10 @@ import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrixmedia.api.MediaRequestData
 import kotlin.math.max
 
+private val blockedPreviewTitles = setOf(
+    "Sign in - Google Accounts",
+)
+
 /**
  * Provides a [UrlPreviewStateProvider] to the composition.
  */
@@ -69,9 +73,9 @@ fun resolveUrlPreview(body: MatrixBodyParseResult): UrlPreviewInfo? {
     val previewStateHolder = remember(previewUrl, urlPreviewStateProvider) {
         urlPreviewStateProvider.getStateHolder(previewUrl)
     }
-    return previewStateHolder.state.collectAsState().value?.let {
-        UrlPreviewInfo(previewStateHolder.url, it)
-    }
+    val preview = previewStateHolder.state.collectAsState().value ?: return null
+    if (preview.title?.trim() in blockedPreviewTitles) return null
+    return UrlPreviewInfo(previewStateHolder.url, preview)
 }
 
 @Composable
