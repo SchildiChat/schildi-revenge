@@ -46,7 +46,7 @@ private data class UrlPreviewFileCache(
     val data: String,
 )
 
-const val DEBUG_URL_PREVIEWS = true
+const val DEBUG_URL_PREVIEWS = false
 private const val PREVIEW_REFRESH_AGE_MILLIS = 6L * 60 * 60 * 1_000
 
 @Inject

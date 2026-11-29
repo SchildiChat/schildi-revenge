@@ -51,7 +51,7 @@ class UrlPreviewStateHolder(
         currentJob.getAndUpdate {
             it?.takeIf { it.isActive } ?: run {
                 scope.launch {
-                    logger.d("Launch lookup")
+                    if (DEBUG_URL_PREVIEWS) logger.d("Launch lookup")
                     lookup(refreshExisting)
                 }
             }
