@@ -833,6 +833,7 @@ fun ScrollableTabRow(
     divider: @Composable () -> Unit = @Composable {
         HorizontalDivider()
     },
+    shouldBypassScrollAnimation: (() -> Boolean)? = null, // SC
     tabs: @Composable () -> Unit
 ) {
     ScrollableTabRowImp(
@@ -843,6 +844,7 @@ fun ScrollableTabRow(
         contentColor = contentColor,
         edgePadding = edgePadding,
         divider = divider,
+        shouldBypassScrollAnimation = shouldBypassScrollAnimation, // SC
         tabs = tabs,
         minTabWidthDp = minTabWidth,
         scrollState = rememberScrollState()
@@ -860,6 +862,7 @@ private fun ScrollableTabRowImp(
     divider: @Composable () -> Unit = @Composable {
         HorizontalDivider()
     },
+    shouldBypassScrollAnimation: (() -> Boolean)? = null, // SC
     tabs: @Composable () -> Unit,
     scrollState: ScrollState,
     minTabWidthDp: Dp = ScrollableTabRowMinimumTabWidth,
@@ -959,6 +962,7 @@ private fun ScrollableTabRowImp(
                 scrollableTabData.onLaidOut(
                     density = this@SubcomposeLayout,
                     edgeOffset = padding,
+                    shouldBypassScrollAnimation = shouldBypassScrollAnimation, // SC
                     tabPositions = tabPositions,
                     selectedTab = selectedTabIndex
                 )
@@ -1176,6 +1180,7 @@ private class ScrollableTabData(
     fun onLaidOut(
         density: Density,
         edgeOffset: Int,
+        shouldBypassScrollAnimation: (() -> Boolean)?, // SC
         tabPositions: List<TabPosition>,
         selectedTab: Int
     ) {
@@ -1189,6 +1194,11 @@ private class ScrollableTabData(
                 val calculatedOffset = it.calculateTabOffset(density, edgeOffset, tabPositions)
                 if (scrollState.value != calculatedOffset) {
                     coroutineScope.launch {
+                        // SC
+                        if (shouldBypassScrollAnimation?.invoke() == true) {
+                            scrollState.scrollTo(calculatedOffset)
+                            return@launch
+                        }
                         scrollState.animateScrollTo(
                             calculatedOffset,
                             animationSpec = ScrollableTabRowScrollSpec
