@@ -7,6 +7,7 @@ import chat.schildi.lib.preferences.ScPrefs
 import chat.schildi.lib.preferences.safeLookup
 import chat.schildi.revenge.CombinedSessions
 import chat.schildi.revenge.MessageFormatDefaults
+import chat.schildi.revenge.ScCoroutines
 import chat.schildi.revenge.UiState
 import chat.schildi.revenge.flatMerge
 import chat.schildi.revenge.flatMergeCombinedWith
@@ -23,6 +24,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
@@ -30,6 +32,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.shareIn
 import kotlin.time.Duration.Companion.milliseconds
 
 private fun buildScSdkInboxSettings(lookup: (ScPref<*>) -> Any?) = ScSdkInboxSettings(
@@ -53,6 +56,7 @@ class RoomListDataSource(
 ) {
 
     private val log = Logger.withTag("RoomListDataSource")
+    private val scope = ScCoroutines.scope(Dispatchers.Default, "RoomListDataSource")
 
     val sdkSettings = scPreferencesStore.combinedSettingFlow { lookup ->
         buildScSdkInboxSettings(lookup)
@@ -146,5 +150,13 @@ class RoomListDataSource(
     )
         .distinctUntilChanged()
         .flowOn(Dispatchers.Default)
+        .shareIn(
+            scope = scope,
+            started = SharingStarted.WhileSubscribed(
+                stopTimeoutMillis = 5_000,
+                replayExpirationMillis = Long.MAX_VALUE,
+            ),
+            replay = 1,
+        )
 
 }

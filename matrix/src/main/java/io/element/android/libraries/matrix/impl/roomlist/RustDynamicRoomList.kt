@@ -37,6 +37,8 @@ internal class RustDynamicRoomList(
     // The last requested filter, so that it can be applied when the controller is created
     private var currentFilter: RoomListFilter = initialFilter
 
+    private var appliedInboxSettings: Pair<RoomListFilter, ScSdkInboxSettings>? = null // SC
+
     /**
      * To be called when the controller is created. The controller already has the initial filter set, so apply the filter
      * only if it has been updated in the meantime.
@@ -44,6 +46,7 @@ internal class RustDynamicRoomList(
     suspend fun onControllerCreated(controller: RoomListDynamicEntriesController, initialFilter: RoomListFilter) {
         mutex.withLock {
             dynamicController = controller
+            appliedInboxSettings = null // SC
             if (currentFilter != initialFilter) {
                 controller.applyFilter(currentFilter)
             }
@@ -68,6 +71,7 @@ internal class RustDynamicRoomList(
     override suspend fun updateFilter(filter: RoomListFilter) {
         mutex.withLock {
             currentFilter = filter
+            appliedInboxSettings = null // SC
             dynamicController?.applyFilter(filter)
         }
     }
@@ -75,6 +79,8 @@ internal class RustDynamicRoomList(
     override suspend fun updateSettings(filter: RoomListFilter, settings: ScSdkInboxSettings) {
         mutex.withLock {
             dynamicController?.run {
+                val requested = filter to settings // SC
+                if (appliedInboxSettings == requested) return@run // SC
                 currentFilter = filter
                 // Copy what applyFilter() does, but use SC inbox settings call.
                 // Reset pagination when filter changes
@@ -83,6 +89,7 @@ internal class RustDynamicRoomList(
                 setScInboxSettings(rustFilter, settings.toSdkSettings())
                 // Then preload some pages
                 addPages(addPagesCount)
+                appliedInboxSettings = requested // SC
             }
         }
     }

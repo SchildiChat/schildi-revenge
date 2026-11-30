@@ -21,6 +21,7 @@ import chat.schildi.lib.preferences.ScPreferencesStore
 import chat.schildi.lib.preferences.ScPrefs
 import chat.schildi.lib.preferences.safeLookup
 import chat.schildi.revenge.CombinedSessions
+import chat.schildi.revenge.ScCoroutines
 import chat.schildi.revenge.UiState
 import chat.schildi.resources.ComposableStringHolder
 import chat.schildi.resources.HardcodedStringHolder
@@ -50,12 +51,13 @@ import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.collections.immutable.toPersistentHashMap
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import shire.res.generated.resources.Res
 import shire.res.generated.resources.nameless_space_fallback_title
 import shire.res.generated.resources.pseudo_space_dms
@@ -126,12 +128,12 @@ class SpaceListDataSource(
     private val sessionIdComparatorFlow: Flow<Comparator<SessionId>> = UiState.sessionIdComparator,
 ) {
     private val log = Logger.withTag("SpaceListDataSource")
+    private val scope = ScCoroutines.scope(Dispatchers.Default, "SpaceListDataSource")
 
     private val spaceComparatorFlow = sessionIdComparatorFlow.map { SpaceComparator(it) }
 
     private val _forceRebuildFlow = MutableStateFlow(System.currentTimeMillis())
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     val allSpacesFlat = combinedSessions.flatMerge(
         map = { input ->
             input.client.roomListService.allSpaces.summaries.map {
@@ -145,13 +147,12 @@ class SpaceListDataSource(
             it.asIterable().flatten()
         },
         onEmpty = { emptyList() },
-    ).flowOn(Dispatchers.IO)
+    ).flowOn(Dispatchers.Default)
 
     val spaceSummariesByKey = allSpacesFlat.map {
         it.associate { it.id to it.summary }.toPersistentHashMap()
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     private val accounts = combinedSessions.flatMergeCombinedWith(
         map = { session, _ ->
             session.client.userProfile
@@ -191,7 +192,15 @@ class SpaceListDataSource(
     ) { accounts, flatSpaces, settings, spaceComparator, _ ->
         Timber.d("Rebuilding space hierarchy for ${flatSpaces.size} spaces")
         buildSpaceHierarchy(accounts, flatSpaces, settings, spaceComparator)
-    }.flowOn(Dispatchers.IO)
+    }.flowOn(Dispatchers.Default)
+        .shareIn(
+            scope = scope,
+            started = SharingStarted.WhileSubscribed(
+                stopTimeoutMillis = 5_000,
+                replayExpirationMillis = Long.MAX_VALUE,
+            ),
+            replay = 1,
+        )
 
     private suspend fun buildSpaceHierarchy(
         accounts: List<MatrixUser>,
