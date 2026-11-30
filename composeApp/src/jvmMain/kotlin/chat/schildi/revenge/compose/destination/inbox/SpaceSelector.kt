@@ -159,10 +159,11 @@ private fun ColumnScope.SpaceSelector(
     compactTabs: Boolean,
     getSpaceActionProvider: (SpaceListDataSource.SpaceHierarchyItem) -> KeyboardActionProvider<*>,
 ) {
+    val selectedSpaceId = spaceSelection.first()
     val selectedSpaceIndex = if (spaceSelection.isEmpty()) {
         -1
     } else {
-        spacesList.indexOfFirst { it.selectionId == spaceSelection.first() }
+        spacesList.indexOfFirst { it.selectionId == selectedSpaceId }
     }
     val childSelections = if (spaceSelection.isEmpty()) spaceSelection else spaceSelection.subList(1, spaceSelection.size)
     if (selectedSpaceIndex < 0 && childSelections.isNotEmpty()) {
@@ -189,12 +190,13 @@ private fun ColumnScope.SpaceSelector(
         label = "tabIndicatorColor"
     ).value
     val selectedTabRendered = selectedTab.correctDownIfNot(allowAllRooms)
-    val didRenderSelection = remember { mutableStateOf(false) }
+    val lastScrolledToSpace = remember {  mutableStateOf<String?>(null) }
     ScrollableTabRow(
         selectedTabIndex = selectedTabRendered,
         shouldBypassScrollAnimation = {
-            !didRenderSelection.value.also {
-                didRenderSelection.value = true
+            // When this is the first space we render, or the rendered space remains the same, don't animate.
+            (lastScrolledToSpace.value?.let { it == selectedSpaceId } ?: true).also {
+                lastScrolledToSpace.value = selectedSpaceId
             }
         },
         edgePadding = 0.dp,
