@@ -36,6 +36,7 @@ import chat.schildi.revenge.model.spaces.SpaceListDataSource
 import chat.schildi.revenge.model.spaces.filterByVisible
 import chat.schildi.revenge.model.spaces.filterHierarchical
 import chat.schildi.revenge.model.spaces.findInHierarchy
+import chat.schildi.revenge.model.spaces.mergeSpaceHierarchy
 import chat.schildi.revenge.model.spaces.resolveSelection
 import chat.schildi.revenge.store.AppStateStore
 import chat.schildi.revenge.store.PersistentInboxState
@@ -73,7 +74,6 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -214,21 +214,34 @@ class InboxViewModel(
         }
     }.flowOn(Dispatchers.Default)
 
-    private val spacesFilteredByAccount = combine(
+    private val initialSpaces = spaceListDataSource.allSpacesHierarchical.replayCache.lastOrNull()
+        ?.filterByAccounts(hiddenAccounts.value, selectedAccounts.value)
+        ?.mergeSpaceHierarchy(appStateStore.cachedSessionIdComparator())
+
+    private val mergedSpaces = combine(
         spaceListDataSource.allSpacesHierarchical,
         hiddenAccounts,
         selectedAccounts,
-    ) { spaces, hiddenAccounts, selectedAccounts ->
-        spaces.filterHierarchical {
-            val sessionIds = it.sessionIds
-            sessionIds == null ||
-                    selectedAccounts.isEmpty() && !hiddenAccounts.containsAll(sessionIds) ||
-                    sessionIds.any { it in selectedAccounts }
-        }.toImmutableList()
+        sessionIdComparatorFlow,
+    ) { spaces, hidden, selected, comparator ->
+        spaces.filterByAccounts(hidden, selected).mergeSpaceHierarchy(comparator)
     }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.Lazily, initialSpaces)
+
+    private fun List<SpaceListDataSource.AbstractSpaceHierarchyItem>.filterByAccounts(
+        hidden: Set<SessionId>,
+        selected: Set<SessionId>,
+    ) = filterHierarchical {
+        val sessionIds = it.sessionIds
+        sessionIds == null || if (selected.isEmpty()) {
+            !hidden.containsAll(sessionIds)
+        } else {
+            sessionIds.any { it in selected }
+        }
+    }
 
     private val spaceAggregationDataSource = SpaceAggregationDataSource(
-        spacesFilteredByAccount,
+        mergedSpaces.filterNotNull(),
         allRooms,
     )
 
@@ -237,14 +250,9 @@ class InboxViewModel(
         hiddenAccounts,
         selectedAccounts,
     ) { spaces, hiddenAccounts, selectedAccounts ->
-        spaces.enrichedSpaces?.filterHierarchical {
-            val sessionIds = it.sessionIds
-            sessionIds == null ||
-                    selectedAccounts.isEmpty() && !hiddenAccounts.containsAll(sessionIds) ||
-                    sessionIds.any { it in selectedAccounts }
-        }?.toImmutableList()
+        spaces.enrichedSpaces?.filterByAccounts(hiddenAccounts, selectedAccounts)?.toImmutableList()
     }.flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.Lazily, null)
+        .stateIn(viewModelScope, SharingStarted.Lazily, initialSpaces)
 
     private val _spaceSelection = MutableStateFlow<ImmutableList<String>>(
         initialInboxState?.spaceSelection?.toPersistentList() ?: persistentListOf()
@@ -252,7 +260,7 @@ class InboxViewModel(
     val spaceSelection = _spaceSelection.asStateFlow()
 
     val selectedSpace = combine(
-        spaces,
+        mergedSpaces,
         spaceSelection
     ) { spaces, spaceSelection ->
         spaces?.resolveSelection(spaceSelection, followWildcards = true)

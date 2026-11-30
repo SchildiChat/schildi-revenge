@@ -47,13 +47,18 @@ data class AppStateStore(
     serializer = PersistentAppState.serializer(),
     default = PersistentAppState(),
 ) {
-    val sessionIdOrder = config.map { currentConfig ->
-        currentConfig?.sortedAccounts?.mapIndexed { index, account ->
+    private fun buildSessionIdOrder(state: PersistentAppState?) =
+        state?.sortedAccounts?.mapIndexed { index, account ->
             Pair(index, account)
         }?.associate { it.second to it.first }.orEmpty()
-    }
 
-    val sessionIdComparator = sessionIdOrder.map { accountOrders ->
+    val sessionIdOrder = config.map { buildSessionIdOrder(it) }
+
+    val sessionIdComparator = sessionIdOrder.map { buildSessionIdComparator(it) }
+
+    fun cachedSessionIdComparator() = buildSessionIdComparator(buildSessionIdOrder(config.value))
+
+    private fun buildSessionIdComparator(accountOrders: Map<String, Int>) =
         Comparator<SessionId> { left, right ->
             val leftOrder = accountOrders[left.value]
             val rightOrder = accountOrders[right.value]
@@ -64,7 +69,6 @@ data class AppStateStore(
                 compareValues(leftOrder ?: Integer.MAX_VALUE, rightOrder ?: Integer.MAX_VALUE)
             }
         }
-    }
 
     fun persistInboxState(state: PersistentInboxState) = update {
         it.copy(lastInboxState = state)

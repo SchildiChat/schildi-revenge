@@ -30,22 +30,11 @@ data class SpaceAggregationState(
 
 @Inject
 class SpaceAggregationDataSource(
-    allSpacesHierarchical: Flow<List<SpaceListDataSource.AbstractSpaceHierarchyItem>>,
+    allSpacesHierarchicalMerged: Flow<List<SpaceListDataSource.AbstractSpaceHierarchyItem>>,
     allRooms: Flow<List<ScopedRoomSummary>>,
-    sessionIdComparatorFlow: Flow<Comparator<SessionId>> = UiState.sessionIdComparator,
     scPreferencesStore: ScPreferencesStore = RevengePrefs,
     seenInvitesStore: SeenInvitesStore = UiState.appStateStore,
 ) {
-
-    val allSpacesHierarchicalMerged = combine(
-        allSpacesHierarchical,
-        sessionIdComparatorFlow,
-    ) { it, comparator ->
-        val pseudoSpaces = it.mapNotNull { it as? SpaceListDataSource.PseudoSpaceItem }
-        val realSpaces = it.mapNotNull { it as? SpaceListDataSource.SpaceHierarchyItem }
-        val mergedSpaces = realSpaces.mergeSpaceSessionDuplicates(comparator)
-        (pseudoSpaces + mergedSpaces).toImmutableList()
-    }.flowOn(Dispatchers.IO)
 
     val state = combine(
         allRooms.throttleLatest(300),
@@ -155,6 +144,14 @@ fun SpaceUnreadCounts.add(
         this.inviteCount + other.inviteCount,
         this.isEmptySpace && other.isEmptySpace,
     )
+}
+
+internal fun List<SpaceListDataSource.AbstractSpaceHierarchyItem>.mergeSpaceHierarchy(
+    sessionIdComparator: Comparator<SessionId>,
+): ImmutableList<SpaceListDataSource.AbstractSpaceHierarchyItem> {
+    val pseudoSpaces = filterIsInstance<SpaceListDataSource.PseudoSpaceItem>()
+    val realSpaces = filterIsInstance<SpaceListDataSource.SpaceHierarchyItem>()
+    return (pseudoSpaces + realSpaces.mergeSpaceSessionDuplicates(sessionIdComparator)).toImmutableList()
 }
 
 private fun List<SpaceListDataSource.SpaceHierarchyItem>.mergeSpaceSessionDuplicates(

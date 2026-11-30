@@ -21,7 +21,7 @@ object GlobalUnreadCountsSource {
         }.orEmpty()
     }
     private val unreadCountsDataSource = SpaceAggregationDataSource(
-        allSpacesHierarchical = notifyingSessions.map { sessions ->
+        allSpacesHierarchicalMerged = notifyingSessions.map { sessions ->
             sessions.map { sessionId ->
                 SpaceListDataSource.SessionIdPseudoSpaceItem(
                     sessionId = sessionId,
