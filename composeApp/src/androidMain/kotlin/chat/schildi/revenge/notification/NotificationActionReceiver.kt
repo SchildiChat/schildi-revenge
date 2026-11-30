@@ -17,8 +17,26 @@ import kotlinx.coroutines.launch
 
 class NotificationActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        val sessionId = intent.getStringExtra(AndroidNotifier.EXTRA_SESSION_ID) ?: return
+        val roomId = intent.getStringExtra(AndroidNotifier.EXTRA_ROOM_ID) ?: return
+        val eventId = intent.getStringExtra(AndroidNotifier.EXTRA_EVENT_ID) ?: return
+        val actionName = intent.getStringExtra(AndroidNotifier.EXTRA_ACTION)
+        val action = actionName?.let { tryOrNull { ScPrefs.NotificationAction.valueOf(it) } }
+        if (action == null) {
+            log.e("Invalid notification action: $actionName")
+            return
+        }
+        if (action == ScPrefs.NotificationAction.NONE) return
+
+        AndroidNotifier.dismiss(sessionId, roomId)
+
+        val pendingResult = goAsync()
         actionScope.launch {
-            executeNotificationAction(intent)
+            try {
+                executeNotificationAction(sessionId, roomId, eventId, action)
+            } finally {
+                pendingResult.finish()
+            }
         }
     }
 }
@@ -26,18 +44,12 @@ class NotificationActionReceiver : BroadcastReceiver() {
 private val log = Logger.withTag("NotificationActionReceiver")
 private val actionScope = ScCoroutines.scope(Dispatchers.IO, "NotificationAction")
 
-private suspend fun executeNotificationAction(intent: Intent) {
-    val sessionId = intent.getStringExtra(AndroidNotifier.EXTRA_SESSION_ID) ?: return
-    val roomId = intent.getStringExtra(AndroidNotifier.EXTRA_ROOM_ID) ?: return
-    val eventId = intent.getStringExtra(AndroidNotifier.EXTRA_EVENT_ID) ?: return
-    val actionName = intent.getStringExtra(AndroidNotifier.EXTRA_ACTION)
-    val action = actionName?.let { tryOrNull { ScPrefs.NotificationAction.valueOf(it) } }
-    if (action == null) {
-        log.e("Invalid notification action: $actionName")
-        return
-    }
-    if (action == ScPrefs.NotificationAction.NONE) return
-
+private suspend fun executeNotificationAction(
+    sessionId: String,
+    roomId: String,
+    eventId: String,
+    action: ScPrefs.NotificationAction,
+) {
     val client = RevengeAppGraph.sessionCache.getOrRestore(SessionId(sessionId))
         .onFailure { failure ->
             log.e("Failed to restore session $sessionId for notification action", failure)
@@ -66,5 +78,4 @@ private suspend fun executeNotificationAction(intent: Intent) {
     } else {
         log.w("Not joined to $roomId, skipping mark-as-read for notification action")
     }
-    AndroidNotifier.dismiss(sessionId, roomId)
 }
