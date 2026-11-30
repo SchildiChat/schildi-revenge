@@ -73,6 +73,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -156,6 +157,8 @@ class InboxViewModel(
     private val sessionIdComparatorFlow: Flow<Comparator<SessionId>> = UiState.sessionIdComparator,
     private val appStateStore: AppStateStore = UiState.appStateStore,
     private val seenInvitesStore: SeenInvitesStore = UiState.appStateStore,
+    // null will kick an async read if necessary, non-null just uses the cached value
+    private val initialInboxState: PersistentInboxState? = appStateStore.config.value?.let { it.lastInboxState ?: PersistentInboxState() },
 ) : ViewModel(), SearchProvider, KeyboardActionProvider<Action.Inbox>, TitleProvider {
     private val log = Logger.withTag("Inbox")
 
@@ -165,7 +168,9 @@ class InboxViewModel(
     // and selected accounts are even shown even if they're otherwise muted.
     // Think of this as a selected=single, hidden=mute from a mixing control table.
     val selectedAccounts = MutableStateFlow(setOf<SessionId>())
-    val hiddenAccounts = MutableStateFlow(setOf<SessionId>())
+    val hiddenAccounts = MutableStateFlow(
+        initialInboxState?.hiddenAccounts?.map(::SessionId).orEmpty().toSet()
+    )
 
     private val settings = combine(
         scPreferencesStore.combinedSettingFlow { lookup ->
@@ -187,7 +192,7 @@ class InboxViewModel(
         InboxSettings(
             scPreferencesStore.getCachedOrDefaultValue(ScPrefs.PSEUDO_SPACE_HIDE_EMPTY_UNREAD),
             scPreferencesStore.getCachedOrDefaultValue(ScPrefs.PSEUDO_SPACE_ALL_ROOMS),
-            emptySet(),
+            hiddenAccounts.value,
             emptySet(),
         )
     )
@@ -241,7 +246,9 @@ class InboxViewModel(
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Lazily, null)
 
-    private val _spaceSelection = MutableStateFlow<ImmutableList<String>>(persistentListOf())
+    private val _spaceSelection = MutableStateFlow<ImmutableList<String>>(
+        initialInboxState?.spaceSelection?.toPersistentList() ?: persistentListOf()
+    )
     val spaceSelection = _spaceSelection.asStateFlow()
 
     val selectedSpace = combine(
@@ -383,27 +390,29 @@ class InboxViewModel(
     init {
         log.d { "Init" }
         // Restore inbox state
-        viewModelScope.launch {
-            val lastInboxState = appStateStore.config.filterNotNull().first().lastInboxState
-            log.d { "Restoring last inbox state: ${lastInboxState != null}" }
-            if (lastInboxState != null) {
-                if (lastInboxState.hiddenAccounts.isNotEmpty()) {
-                    hiddenAccounts.update {
-                        if (it.isEmpty()) {
-                            lastInboxState.hiddenAccounts.map { SessionId(it) }.toSet()
-                        } else {
-                            log.w { "Race condition restoring hidden accounts from last inbox state" }
-                            it
+        if (initialInboxState == null) {
+            viewModelScope.launch {
+                val lastInboxState = appStateStore.config.filterNotNull().first().lastInboxState
+                log.d { "Restoring last inbox state: ${lastInboxState != null}" }
+                if (lastInboxState != null) {
+                    if (lastInboxState.hiddenAccounts.isNotEmpty()) {
+                        hiddenAccounts.update {
+                            if (it.isEmpty()) {
+                                lastInboxState.hiddenAccounts.map { SessionId(it) }.toSet()
+                            } else {
+                                log.w { "Race condition restoring hidden accounts from last inbox state" }
+                                it
+                            }
                         }
                     }
-                }
-                if (lastInboxState.spaceSelection.isNotEmpty()) {
-                    _spaceSelection.update {
-                        if (it.isEmpty()) {
-                            lastInboxState.spaceSelection.toPersistentList()
-                        } else {
-                            log.w { "Race condition restoring space selection from last inbox state" }
-                            it
+                    if (lastInboxState.spaceSelection.isNotEmpty()) {
+                        _spaceSelection.update {
+                            if (it.isEmpty()) {
+                                lastInboxState.spaceSelection.toPersistentList()
+                            } else {
+                                log.w { "Race condition restoring space selection from last inbox state" }
+                                it
+                            }
                         }
                     }
                 }
