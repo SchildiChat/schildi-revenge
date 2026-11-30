@@ -253,7 +253,7 @@ class InboxViewModel(
 
     val showSpaceUi = searchTerm.map {
         it.isNullOrBlank()
-    }.stateIn(viewModelScope, SharingStarted.Lazily, false)
+    }.stateIn(viewModelScope, SharingStarted.Lazily, searchTerm.value.isNullOrBlank())
 
     /**
      * Rooms filtered by search and space selection.
