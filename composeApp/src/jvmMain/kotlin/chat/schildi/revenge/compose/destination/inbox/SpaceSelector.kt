@@ -159,7 +159,7 @@ private fun ColumnScope.SpaceSelector(
     compactTabs: Boolean,
     getSpaceActionProvider: (SpaceListDataSource.SpaceHierarchyItem) -> KeyboardActionProvider<*>,
 ) {
-    val selectedSpaceId = spaceSelection.first()
+    val selectedSpaceId = spaceSelection.firstOrNull()
     val selectedSpaceIndex = if (spaceSelection.isEmpty()) {
         -1
     } else {
