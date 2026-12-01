@@ -3349,6 +3349,10 @@ class ConversationViewModel(
         ): ComposableStringHolder? {
             return (roomInfo?.privateRoomName ?: roomInfo?.name ?: roomPreview?.name)?.let { roomName ->
                 val title = buildString {
+                    if (isThread && threadRootText != null) {
+                        append(threadRootText)
+                        append(" - ")
+                    }
                     append(roomName)
                     if (roomInfo?.privateRoomName != null &&
                         roomInfo.name != null &&
@@ -3368,10 +3372,6 @@ class ConversationViewModel(
                         }
                     } else {
                         append(sessionId.value)
-                    }
-                    if (isThread && threadRootText != null) {
-                        append(" - ")
-                        append(threadRootText)
                     }
                 }.toStringHolder()
                 if (isThread) {
