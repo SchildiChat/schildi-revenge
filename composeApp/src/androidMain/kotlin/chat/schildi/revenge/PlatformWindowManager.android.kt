@@ -87,9 +87,7 @@ class AndroidWindowManager : PlatformWindowManager {
 
     override fun recreateWindow(scope: CoroutineScope, windowId: WindowId) {}
 
-    fun register(windowId: Int, initialDestination: Destination?, activity: MainActivity): DestinationStateHolder {
-        val destinationHolder =
-            DestinationStateHolder.forInitialDestination(initialDestination ?: Destination.Inbox)
+    fun register(windowId: Int, destinationHolder: DestinationStateHolder, activity: MainActivity) {
         androidWindows.update {
             (
                 it + (windowId to AndroidWindowState(
@@ -100,7 +98,6 @@ class AndroidWindowManager : PlatformWindowManager {
                 )
             ).toPersistentHashMap()
         }
-        return destinationHolder
     }
 
     fun unregister(windowId: Int) {

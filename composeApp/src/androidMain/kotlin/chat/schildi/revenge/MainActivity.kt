@@ -49,6 +49,7 @@ import co.touchlab.kermit.Logger
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
 
 class MainActivity : ComponentActivity() {
     private val log = Logger.withTag("MainActivity")
@@ -84,19 +85,21 @@ class MainActivity : ComponentActivity() {
 
         windowId = savedInstanceState?.getInt(EXTRA_WINDOW_ID, windowId) ?: windowId
 
-        val destination = savedInstanceState?.getString(EXTRA_DESTINATION)?.let {
-            Destination.deserializedFromString(it)
-                .onFailure { log.e("Failed to deserialize saved destination", it) }
-                .getOrNull()
-        } ?: intent.getStringExtra(EXTRA_DESTINATION)?.let {
-            Destination.deserializedFromString(it)
-                .onFailure { log.e("Failed to deserialize initial destination", it) }
+        val restoredDestinationState = savedInstanceState?.getString(STATE_DESTINATION)?.let {
+            runCatching { Json.decodeFromString<DestinationState>(it) }
+                .onFailure { log.e("Failed to deserialize saved destination state", it) }
                 .getOrNull()
         }
-
-        val destinationStateHolder =
-            androidWindowManager.register(windowId, destination, this)
+        val destinationStateHolder = restoredDestinationState?.let(::DefaultDestinationStateHolder) ?: run {
+            val destination = intent.getStringExtra(EXTRA_DESTINATION)?.let {
+                Destination.deserializedFromString(it)
+                    .onFailure { log.e("Failed to deserialize initial destination", it) }
+                    .getOrNull()
+            }
+            DestinationStateHolder.forInitialDestination(destination ?: Destination.Inbox)
+        }
         this.destinationStateHolder = destinationStateHolder
+        androidWindowManager.register(windowId, destinationStateHolder, this)
 
         if (savedInstanceState == null) {
             handleViewIntent(intent)
@@ -307,12 +310,13 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putInt(EXTRA_WINDOW_ID, windowId)
         destinationStateHolder?.let { stateHolder ->
-            outState.putString(EXTRA_DESTINATION, stateHolder.state.value.destination.serializedToString())
+            outState.putString(STATE_DESTINATION, Json.encodeToString(stateHolder.state.value))
         }
         super.onSaveInstanceState(outState)
     }
 
     companion object {
+        private const val STATE_DESTINATION = "destinationState"
         internal const val EXTRA_DESTINATION = "destination"
         internal const val EXTRA_WINDOW_ID = "windowId"
     }
