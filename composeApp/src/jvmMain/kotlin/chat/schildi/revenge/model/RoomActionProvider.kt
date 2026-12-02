@@ -5,12 +5,13 @@ import chat.schildi.matrixsdk.RoomNamePrivateContent
 import chat.schildi.revenge.GlobalActionsScope
 import chat.schildi.revenge.actions.ActionContext
 import chat.schildi.revenge.actions.ActionResult
-import chat.schildi.revenge.actions.formatEventContentDump
 import chat.schildi.revenge.actions.KeyboardActionProvider
 import chat.schildi.revenge.actions.execute
+import chat.schildi.revenge.actions.formatEventContentDump
 import chat.schildi.revenge.actions.launchActionAsync
 import chat.schildi.revenge.actions.mapActionResult
 import chat.schildi.revenge.actions.orActionValidationError
+import chat.schildi.revenge.actions.parseRoomStateSnapshot
 import chat.schildi.revenge.actions.runWithMessage
 import chat.schildi.revenge.actions.toActionResult
 import chat.schildi.resources.StringResourceHolder
@@ -25,6 +26,7 @@ import chat.schildi.revenge.notification.platformAutoDismissNotification
 import chat.schildi.revenge.notification.platformDismissNotification
 import chat.schildi.revenge.toPrettyJson
 import chat.schildi.revenge.util.matrix.updateAccountData
+import co.touchlab.kermit.Logger
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.RoomAlias
 import io.element.android.libraries.matrix.api.core.RoomId
@@ -52,6 +54,7 @@ import shire.res.generated.resources.action_leave_unnamed_room_prompt
 import shire.res.generated.resources.action_reject
 import shire.res.generated.resources.action_reject_room_invite_prompt
 import shire.res.generated.resources.command_copy_name_full_account_data
+import shire.res.generated.resources.command_copy_name_full_room_state
 import shire.res.generated.resources.toast_added_to_space
 import shire.res.generated.resources.toast_adding_to_space
 import shire.res.generated.resources.toast_removed_from_space
@@ -75,6 +78,8 @@ class RoomActionProvider(
     val peekClient: suspend () -> MatrixClient?,
     val peekRoom: (suspend () -> BaseRoom?)?,
 ) : KeyboardActionProvider<Action.Room> {
+    private val log = Logger.withTag("RoomActionProvider")
+
     override fun getPossibleActions() = if (isInvite)
         RoomInviteActions + GenericRoomActions
     else if (!isJoined)
@@ -223,6 +228,28 @@ class RoomActionProvider(
                     }
                 }
             }
+            Action.Room.KickUser -> {
+                val joinedRoom = (room as? JoinedRoom) ?: return ActionResult.Inapplicable
+                val userId = UserId(args.firstOrNull().orActionValidationError())
+                val reason = args.drop(1).joinToString().takeIf(String::isNotBlank)
+                joinedRoom.kickUser(userId, reason).toActionResult()
+            }
+            Action.Room.InviteUser -> {
+                val joinedRoom = (room as? JoinedRoom) ?: return ActionResult.Inapplicable
+                val userId = UserId(args.firstOrNull().orActionValidationError())
+                joinedRoom.inviteUserById(userId).toActionResult()
+            }
+            Action.Room.BanUser -> {
+                val joinedRoom = (room as? JoinedRoom) ?: return ActionResult.Inapplicable
+                val userId = UserId(args.firstOrNull().orActionValidationError())
+                joinedRoom.banUser(userId).toActionResult()
+            }
+            Action.Room.UnbanUser -> {
+                val joinedRoom = (room as? JoinedRoom) ?: return ActionResult.Inapplicable
+                val userId = UserId(args.firstOrNull().orActionValidationError())
+                val reason = args.drop(1).joinToString().takeIf(String::isNotBlank)
+                joinedRoom.unbanUser(userId, reason).toActionResult()
+            }
             Action.Room.CopyRoomId -> {
                 context.copyToClipboard(room.roomId.value)
             }
@@ -309,6 +336,37 @@ class RoomActionProvider(
                     joinedRoom.removeAvatar().toActionResult()
                 } else {
                     joinedRoom.setAvatarUrl(avatarUrl).toActionResult()
+                }
+            }
+            Action.Room.CopyRoomState,
+            Action.Room.ViewRoomState,
+            Action.Room.CopyFullRoomState,
+            Action.Room.ViewFullRoomState -> {
+                val result = room.fetchFullRoomState()
+                if (result.isSuccess) {
+                    val joined = result.getOrNull()?.parseRoomStateSnapshot(log).formatEventContentDump(
+                        eventType = { it.eventType },
+                        content = {
+                            when (action) {
+                                Action.Room.CopyRoomState,
+                                Action.Room.ViewRoomState -> it.content
+                                Action.Room.CopyFullRoomState,
+                                Action.Room.ViewFullRoomState -> it.raw
+                            }
+                        },
+                        stateKey = { it.stateKey.ifEmpty { null } },
+                    )
+                    when (action) {
+                        Action.Room.CopyRoomState,
+                        Action.Room.CopyFullRoomState -> context.copyToClipboard(
+                            joined,
+                            Res.string.command_copy_name_full_room_state.toStringHolder(),
+                        )
+                        Action.Room.ViewRoomState,
+                        Action.Room.ViewFullRoomState -> context.viewInExternalApp(joined, ".md")
+                    }
+                } else {
+                    result.toActionResult()
                 }
             }
             Action.Room.CopyFullRoomAccountData,

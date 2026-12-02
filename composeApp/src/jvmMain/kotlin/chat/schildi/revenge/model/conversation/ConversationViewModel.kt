@@ -36,12 +36,10 @@ import chat.schildi.revenge.actions.RoomContextSuggestionsProvider
 import chat.schildi.revenge.actions.UserIdSuggestion
 import chat.schildi.revenge.actions.UserIdSuggestionsProvider
 import chat.schildi.revenge.actions.execute
-import chat.schildi.revenge.actions.formatEventContentDump
 import chat.schildi.revenge.actions.launchActionAsync
 import chat.schildi.revenge.actions.mapActionResult
 import chat.schildi.revenge.actions.orActionInapplicable
 import chat.schildi.revenge.actions.orActionValidationError
-import chat.schildi.revenge.actions.parseRoomStateSnapshot
 import chat.schildi.revenge.actions.platformHasUserFacingFilePaths
 import chat.schildi.revenge.actions.platformOpenFile
 import chat.schildi.revenge.actions.platformPersistDownload
@@ -212,7 +210,6 @@ import shire.res.generated.resources.action_redact_message_prompt
 import shire.res.generated.resources.command_copy_name_event_id
 import shire.res.generated.resources.command_copy_name_event_source
 import shire.res.generated.resources.command_copy_name_formatted_message_content
-import shire.res.generated.resources.command_copy_name_full_room_state
 import shire.res.generated.resources.command_copy_name_loaded_timeline
 import shire.res.generated.resources.command_copy_name_message_content
 import shire.res.generated.resources.command_copy_name_mxc
@@ -2031,72 +2028,6 @@ class ConversationViewModel(
                     }
                 }
 
-                Action.Conversation.KickUser -> {
-                    val room = joinedRoom.value ?: return@run ActionResult.Failure("Room not ready")
-                    val userId = UserId(args.firstOrNull().orActionValidationError())
-                    val reason = if (args.size > 1) {
-                        args.subList(1, args.size).joinToString().takeIf(String::isNotBlank)
-                    } else {
-                        null
-                    }
-                    launchActionAsync(
-                        "kickUser",
-                        GlobalActionsScope,
-                        Dispatchers.IO,
-                        notifyProcessing = true,
-                        appMessageId = "kickUser",
-                    ) {
-                        room.kickUser(userId, reason).toActionResult()
-                    }
-                }
-
-                Action.Conversation.InviteUser -> {
-                    val room = joinedRoom.value ?: return@run ActionResult.Failure("Room not ready")
-                    val userId = UserId(args.firstOrNull().orActionValidationError())
-                    launchActionAsync(
-                        "inviteUser",
-                        GlobalActionsScope,
-                        Dispatchers.IO,
-                        notifyProcessing = true,
-                        appMessageId = "inviteUser",
-                    ) {
-                        room.inviteUserById(userId).toActionResult()
-                    }
-                }
-
-                Action.Conversation.BanUser -> {
-                    val room = joinedRoom.value ?: return@run ActionResult.Failure("Room not ready")
-                    val userId = UserId(args.firstOrNull().orActionValidationError())
-                    launchActionAsync(
-                        "banUser",
-                        GlobalActionsScope,
-                        Dispatchers.IO,
-                        notifyProcessing = true,
-                        appMessageId = "banUser",
-                    ) {
-                        room.banUser(userId).toActionResult()
-                    }
-                }
-
-                Action.Conversation.UnbanUser -> {
-                    val room = joinedRoom.value ?: return@run ActionResult.Failure("Room not ready")
-                    val userId = UserId(args.firstOrNull().orActionValidationError())
-                    val reason = if (args.size > 1) {
-                        args.subList(1, args.size).joinToString().takeIf(String::isNotBlank)
-                    } else {
-                        null
-                    }
-                    launchActionAsync(
-                        "unbanUser",
-                        GlobalActionsScope,
-                        Dispatchers.IO,
-                        notifyProcessing = true,
-                        appMessageId = "unbanUser",
-                    ) {
-                        room.unbanUser(userId, reason).toActionResult()
-                    }
-                }
-
                 Action.Conversation.InviteOrKickUser -> { // TODO drop once we have scripting support or something?
                     val room = joinedRoom.value ?: return@run ActionResult.Failure("Room not ready")
                     val userId = UserId(args.firstOrNull().orActionValidationError())
@@ -2148,58 +2079,6 @@ class ConversationViewModel(
                     }
                 }
 
-                Action.Conversation.CopyRoomState,
-                Action.Conversation.ViewRoomState,
-                Action.Conversation.CopyFullRoomState,
-                Action.Conversation.ViewFullRoomState -> {
-                    val room = baseRoom.value ?: return@run ActionResult.Failure("Room not ready")
-                    val appMessageId = "viewRoomState"
-                    publishMessage(
-                        AppMessage(
-                            Res.string.command_fetching_state.toStringHolder(),
-                            uniqueId = appMessageId
-                        )
-                    )
-                    launchActionAsync(
-                        "viewRoomState",
-                        GlobalActionsScope,
-                        Dispatchers.IO,
-                        notifyProcessing = true,
-                        appMessageId = appMessageId,
-                    ) {
-                        val result = room.fetchFullRoomState()
-                        dismissMessage(appMessageId)
-                        if (result.isSuccess) {
-                            val joined = result.getOrNull()?.parseRoomStateSnapshot(log).formatEventContentDump(
-                                eventType = { it.eventType },
-                                content = {
-                                    when (action) {
-                                        Action.Conversation.CopyRoomState,
-                                        Action.Conversation.ViewRoomState -> it.content
-                                        Action.Conversation.CopyFullRoomState,
-                                        Action.Conversation.ViewFullRoomState -> it.raw
-                                    }
-                                },
-                                stateKey = { it.stateKey.ifEmpty { null } },
-                            )
-                            when (action) {
-                                Action.Conversation.CopyRoomState,
-                                Action.Conversation.CopyFullRoomState -> {
-                                    context.copyToClipboard(
-                                        joined,
-                                        Res.string.command_copy_name_full_room_state.toStringHolder()
-                                    )
-                                }
-                                Action.Conversation.ViewRoomState,
-                                Action.Conversation.ViewFullRoomState -> {
-                                    context.viewInExternalApp(joined, ".md")
-                                }
-                            }
-                        } else {
-                            result.toActionResult()
-                        }
-                    }
-                }
                 Action.Conversation.CloseConversationBypassingReadTracking -> {
                     bypassMarkReadOnRoomClose.store(true)
                     context.closeDestination().orActionInapplicable()
