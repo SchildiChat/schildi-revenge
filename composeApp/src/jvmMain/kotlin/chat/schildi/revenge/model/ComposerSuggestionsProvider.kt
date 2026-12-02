@@ -5,6 +5,7 @@ import chat.schildi.matrixsdk.ImagePackWithSource
 import chat.schildi.revenge.actions.UserIdSuggestionsProvider
 import chat.schildi.revenge.compose.util.EmojiUtil.containsOnlyEmojis
 import chat.schildi.revenge.compose.util.EmojiUtil.findSingleEmoji
+import io.element.android.libraries.matrix.api.room.RoomMembershipState
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -44,6 +45,7 @@ class ComposerSuggestionsProvider(
                 // Mentions
                 val userSuggestions = userIds
                     .filter {
+                        if (it.membership != RoomMembershipState.JOIN) return@filter false
                         it.userId.value.contains(search, ignoreCase = true) ||
                                 // Allow @displayName as well
                                 it.displayName?.contains(search, ignoreCase = true) == true
