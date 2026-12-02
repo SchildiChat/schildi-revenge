@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.ParagraphStyle
 import androidx.compose.ui.text.SpanStyle
@@ -31,7 +32,9 @@ import chat.schildi.resources.toStringHolder
 import chat.schildi.theme.LocalMessageStyle
 import chat.schildi.theme.scExposures
 import com.beeper.android.messageformat.DefaultMatrixBodyStyledFormatter
+import com.beeper.android.messageformat.DetailsAttributes
 import com.beeper.android.messageformat.DrawPosition
+import com.beeper.android.messageformat.HeadingAttributes
 import com.beeper.android.messageformat.InlineImageInfo
 import com.beeper.android.messageformat.ListItemAttributes
 import com.beeper.android.messageformat.MENTION_ROOM
@@ -41,6 +44,7 @@ import com.beeper.android.messageformat.MatrixBodyStyledFormatter
 import com.beeper.android.messageformat.MatrixHtmlParser
 import com.beeper.android.messageformat.MatrixToLink
 import com.beeper.android.messageformat.SpanAttributes
+import com.beeper.android.messageformat.markdown.MarkdownFeature
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
@@ -83,7 +87,7 @@ object MessageFormatDefaults {
     )
     val composerParseStyle = MatrixBodyPreFormatStyle()
     val plaintextFormatter = object : MatrixBodyStyledFormatter() {
-        override fun formatHeading(tag: String, context: FormatContext) = listOf(ParagraphStyle())
+        override fun formatHeading(attributes: HeadingAttributes, context: FormatContext) = listOf(ParagraphStyle())
         override fun formatSpan(attributes: SpanAttributes, context: FormatContext) = null
         override fun formatInlineCode(context: FormatContext) = null
         override fun formatCodeBlock(context: FormatContext) = null
@@ -97,8 +101,8 @@ object MessageFormatDefaults {
         override fun formatOrderedListItem(attributes: ListItemAttributes, context: FormatContext) = listOf(ParagraphStyle())
         override fun formatTable(depth: Int, context: FormatContext) = listOf(ParagraphStyle())
         override fun tableIndention(depth: Int) = 0.sp
-        override fun formatDetailsSummary(revealId: Int, context: FormatContext) = listOf(ParagraphStyle())
-        override fun formatDetailsContent(revealId: Int, context: FormatContext) = listOf(ParagraphStyle())
+        override fun formatDetailsSummary(attributes: DetailsAttributes, context: FormatContext) = listOf(ParagraphStyle())
+        override fun formatDetailsContent(attributes: DetailsAttributes, context: FormatContext) = listOf(ParagraphStyle())
     }
 }
 
@@ -244,7 +248,7 @@ fun matrixBodyFormatter(forComposer: Boolean = false): MatrixBodyStyledFormatter
                 }
             )
 
-            override fun formatSyntaxMarker(context: FormatContext) = listOf(
+            override fun formatSyntaxMarker(feature: MarkdownFeature, context: FormatContext) = listOf(
                 SpanStyle(color = syntaxColor)
             )
 
