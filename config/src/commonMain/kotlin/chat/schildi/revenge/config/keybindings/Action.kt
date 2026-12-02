@@ -179,7 +179,7 @@ sealed interface Action {
         ClearComposer,
         ComposeMessage,
         ComposeNotice,
-        ComposeEmote,
+        ComposeEmote(aliases = listOf("me")),
         ComposeSticker,
         ComposeCustomEvent(args = listOf(ActionArgumentPrimitive.EventType), aliases = listOf("sendEvent")),
         ComposeCustomStateEvent(args = listOf(ActionArgumentPrimitive.StateEventType, StateKey), aliases = listOf("sendState")),
