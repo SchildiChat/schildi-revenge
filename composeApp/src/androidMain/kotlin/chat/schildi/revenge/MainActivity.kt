@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
@@ -21,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.key.KeyEvent as ComposeKeyEvent
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
@@ -162,6 +164,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private var keyHandler: KeyboardActionHandler? = null
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        return keyHandler?.onPreviewKeyEvent(ComposeKeyEvent(event)) == true ||
+            super.dispatchKeyEvent(event)
+    }
 
     override fun onResume() {
         super.onResume()
