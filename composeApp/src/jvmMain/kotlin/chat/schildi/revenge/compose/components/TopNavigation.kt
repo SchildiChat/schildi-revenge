@@ -10,7 +10,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -41,11 +40,18 @@ import chat.schildi.revenge.Dimens
 import chat.schildi.revenge.LocalDestinationState
 import chat.schildi.revenge.NavigationPreference
 import chat.schildi.revenge.UiState
+import chat.schildi.revenge.actions.FocusRole
+import chat.schildi.revenge.actions.InteractionAction
 import chat.schildi.revenge.actions.LocalKeyboardActionHandler
+import chat.schildi.revenge.actions.actionProvider
+import chat.schildi.revenge.compose.focus.keyFocusable
+import chat.schildi.revenge.compose.focus.rememberFocusId
 import chat.schildi.revenge.compose.search.LocalSearchProvider
 import chat.schildi.revenge.compose.search.SearchBar
 import chat.schildi.revenge.compose.search.SearchProvider
 import chat.schildi.revenge.platformWindowManager
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.stringResource
 import shire.res.generated.resources.Res
 import shire.res.generated.resources.action_close
@@ -142,35 +148,52 @@ fun TopNavigationCloseOrNavigateToInboxIcon(modifier: Modifier = Modifier) {
 fun RowScope.TopNavigationTitle(
     title: String,
     modifier: Modifier = Modifier,
+    contextMenuEntries: ImmutableList<ContextMenuEntry> = persistentListOf(enterCommandModeContextMenuAction()),
     onTitleClick: (() -> Unit)? = null,
 ) {
-    Box(
-        modifier.heightIn(min = Dimens.topAppBarMinHeight)
-            .weight(1f)
-            .thenIf(onTitleClick != null) {
-                clickable(onClick = onTitleClick ?: {})
-            },
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        AnimatedContent(
-            title,
-            Modifier.fillMaxWidth(),
-            transitionSpec = {
-                fadeIn(
-                    animationSpec = Dimens.tweenSmooth()
-                ) togetherWith fadeOut(
-                    animationSpec = Dimens.tweenSmooth()
-                )
-            },
-        ) { title ->
-            Text(
+    val focusId = rememberFocusId()
+    WithContextMenu(
+        focusId = focusId,
+        entries = contextMenuEntries,
+        modifier = modifier.weight(1f),
+    ) { openContextMenu ->
+        Box(
+            Modifier.heightIn(min = Dimens.topAppBarMinHeight)
+                .keyFocusable(
+                    role = FocusRole.SHADOW_ITEM,
+                    id = focusId,
+                    actionProvider = actionProvider(
+                        primaryAction = onTitleClick?.let { onClick ->
+                            InteractionAction.Invoke {
+                                onClick()
+                                true
+                            }
+                        },
+                        secondaryAction = openContextMenu,
+                    ),
+                ),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            AnimatedContent(
                 title,
-                Modifier.padding(horizontal = Dimens.windowPadding),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+                Modifier.fillMaxWidth(),
+                transitionSpec = {
+                    fadeIn(
+                        animationSpec = Dimens.tweenSmooth()
+                    ) togetherWith fadeOut(
+                        animationSpec = Dimens.tweenSmooth()
+                    )
+                },
+            ) { title ->
+                Text(
+                    title,
+                    Modifier.padding(horizontal = Dimens.windowPadding),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -183,6 +206,7 @@ fun RowScope.TopNavigationSearchOrTitle(
         throw IllegalStateException("Called TopNavigationSearchOrTitle without search provider")
     },
     searchFocusContainer: Uuid? = null,
+    contextMenuEntries: ImmutableList<ContextMenuEntry> = persistentListOf(enterCommandModeContextMenuAction()),
     onTitleClick: (() -> Unit)? = null,
 ) {
     val keyHandler = LocalKeyboardActionHandler.current
@@ -201,7 +225,7 @@ fun RowScope.TopNavigationSearchOrTitle(
                     showClearButton = true,
                 )
             } else {
-                TopNavigationTitle(title, Modifier.weight(1f), onTitleClick)
+                TopNavigationTitle(title, contextMenuEntries = contextMenuEntries, onTitleClick = onTitleClick)
                 TopNavigationIcon(
                     Icons.Default.Search,
                     stringResource(Res.string.hint_search)

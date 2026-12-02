@@ -1,5 +1,6 @@
 package chat.schildi.revenge.compose.focus
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -139,6 +140,7 @@ fun Modifier.keyFocusable(
 ): Modifier {
     val keyHandler = LocalKeyboardActionHandler.current
     val destinationState = LocalDestinationState.current
+    val clickIndication = if (actionProvider.primaryAction != null) LocalIndication.current else null
     if (role.shouldAutoRequestFocus()) {
         LaunchedEffect(Unit) {
             focusRequester.requestFocus()
@@ -156,6 +158,8 @@ fun Modifier.keyFocusable(
         }
         .ifNotNull(actionProvider.secondaryAction, addClickListener) { action ->
             combinedClickable(
+                interactionSource = null,
+                indication = clickIndication,
                 enabled = enableClicks,
                 onLongClick = {
                     keyHandler.executeAction(action, destinationState)
