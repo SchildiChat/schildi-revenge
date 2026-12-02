@@ -88,8 +88,9 @@ object AndroidPushRegistrationHandler {
 
             if (!enabled) {
                 currentRegistrations.forEach {
-                    unregisterPush(it)
+                    unregisterPush(it, unregisterUnifiedPush = false)
                 }
+                UnifiedPush.removeDistributor(RevengeApplication.instance)
                 return@combine
             }
 
