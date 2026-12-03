@@ -84,26 +84,22 @@ data class ComposerCustomEmoteSuggestion(
     override val previewImage = InlineImageInfo(
         image.url,
         isEmote = true,
-        width = null,
-        height = null,
+        width = image.info?.jsonObject?.get("w")?.jsonPrimitive?.intOrNull,
+        height = image.info?.jsonObject?.get("h")?.jsonPrimitive?.intOrNull,
         title = shortcode,
         alt = image.body,
     )
     override val buildDraftEntity: ((start: Int, end: Int) -> MatrixInlineEntity) = { start, end ->
-        MatrixInlineEntity.CustomEmote(
+        MatrixInlineEntity.InlineImage(
             start = start,
             end = end,
-            shortcode = shortcode,
-            mxcUrl = image.url,
+            image = previewImage,
             pack = ImagePackSource(
                 roomId = source.packSource.roomId.value,
                 stateKey = source.packSource.stateKey,
                 usage = source.info?.usage,
             ),
-            body = image.body,
-            width = image.info?.jsonObject?.get("w")?.jsonPrimitive?.intOrNull,
-            height = image.info?.jsonObject?.get("h")?.jsonPrimitive?.intOrNull,
-            info = image.info?.let { Json.encodeToString(it) },
+            packInfo = image.info?.let { Json.encodeToString(it) },
         )
     }
     override val renderKey = "emote/${source.packSource.roomId}/${source.packSource.stateKey}/$shortcode"

@@ -179,7 +179,7 @@ data class DraftValue(
         else -> ComposerFormat.PLAIN
     }
 
-    val fullBodyCustomEmote = (textContent.entities.singleOrNull() as? MatrixInlineEntity.CustomEmote)?.takeIf {
+    val fullBodyCustomEmote = (textContent.entities.singleOrNull() as? MatrixInlineEntity.InlineImage)?.takeIf {
         it.start == 0 && it.end == textContent.text.length
     }
     private val customEmoteUsage = fullBodyCustomEmote?.pack?.usage

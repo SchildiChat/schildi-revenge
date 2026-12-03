@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import chat.schildi.lib.preferences.ComposerFormat
 import chat.schildi.lib.preferences.ScPref
 import chat.schildi.lib.preferences.ScPreferencesStore
 import chat.schildi.lib.preferences.ScPrefs
@@ -104,6 +105,7 @@ import com.beeper.android.messageformat.MatrixFormatInteractionState
 import com.beeper.android.messageformat.MatrixToLink
 import com.beeper.android.messageformat.composer.MatrixMarkdownTextFieldState
 import com.beeper.android.messageformat.markdown.MarkdownFeature
+import com.beeper.android.messageformat.markdown.MatrixMarkdownParser
 import io.element.android.features.messages.impl.timeline.EventFocusResult
 import io.element.android.features.messages.impl.timeline.ScTimelineController
 import io.element.android.features.messages.impl.timeline.TimelineItemsState
@@ -139,12 +141,14 @@ import io.element.android.libraries.matrix.api.timeline.item.event.AudioMessageT
 import io.element.android.libraries.matrix.api.timeline.item.event.EventOrTransactionId
 import io.element.android.libraries.matrix.api.timeline.item.event.EventTimelineItem
 import io.element.android.libraries.matrix.api.timeline.item.event.FileMessageType
+import io.element.android.libraries.matrix.api.timeline.item.event.FormattedBody
 import io.element.android.libraries.matrix.api.timeline.item.event.GalleryMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.ImageMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.InReplyTo
 import io.element.android.libraries.matrix.api.timeline.item.event.LocalEventSendState
 import io.element.android.libraries.matrix.api.timeline.item.event.LocationMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageContent
+import io.element.android.libraries.matrix.api.timeline.item.event.MessageFormat
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageTypeWithAttachment
 import io.element.android.libraries.matrix.api.timeline.item.event.OtherMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.PollContent
@@ -1246,7 +1250,7 @@ class ConversationViewModel(
                                 val relevantTimeline = relevantTimelineForEvent(relatesToEventId.toEventOrTransactionId())
                                     ?: currentTimeline
                                 relevantTimeline.toggleReaction(
-                                    emoji = draft.fullBodyCustomEmote?.mxcUrl ?: text.body,
+                                    emoji = draft.fullBodyCustomEmote?.image?.uri ?: text.body,
                                     eventOrTransactionId = relatesToEventId.toEventOrTransactionId(),
                                 )
                             } else {
@@ -1258,9 +1262,12 @@ class ConversationViewModel(
                             val sticker = draft.fullBodyCustomEmote?.takeIf { draft.isValidSticker }
                             if (sticker != null) {
                                 currentTimeline.sendSticker(
-                                    url = sticker.mxcUrl,
-                                    body = sticker.body ?: "Sticker",
-                                    info = sticker.info,
+                                    url = sticker.image.uri,
+                                    body = sticker.image.alt
+                                        ?: sticker.image.emoteShortcode
+                                        ?: sticker.image.title
+                                        ?: sticker.image.id,
+                                    info = sticker.packInfo,
                                     inReplyToEventId = draft.inReplyTo?.eventId,
                                 )
                             } else {
@@ -2522,30 +2529,28 @@ class ConversationViewModel(
                         val eventContent = event.content
                         if (eventContent is MessageContent) {
                             val draftState = when (val messageType = eventContent.type) {
-                                is TextLikeMessageType -> createInitialDraftReplacementState(
-                                    initialText = messageType.body,
+                                is TextLikeMessageType -> createEditDraftState(
+                                    editEventId = eventOrTransactionId,
+                                    body = messageType.body,
+                                    formattedBody = messageType.formatted,
                                     type = DraftType.EDIT,
-                                    editEventId = eventOrTransactionId,
-                                    // Not supported yet, TODO formatted edits?
-                                    //htmlBody = messageType.formatted?.body,
-                                    //intentionalMentions = // TODO?
+                                    hasRoomMention = eventContent.isRoomMention == true,
                                 )
 
-                                is MessageTypeWithAttachment -> createInitialDraftReplacementState(
-                                    initialText = messageType.caption ?: "",
-                                    type = DraftType.EDIT_CAPTION,
+                                is MessageTypeWithAttachment -> createEditDraftState(
                                     editEventId = eventOrTransactionId,
-                                    // Not supported yet, TODO formatted edits?
-                                    //htmlBody = messageType.formattedCaption?.body,
+                                    body = messageType.caption ?: "",
+                                    formattedBody = messageType.formattedCaption,
+                                    type = DraftType.EDIT_CAPTION,
+                                    hasRoomMention = eventContent.isRoomMention == true,
                                 )
 
-                                is GalleryMessageType -> createInitialDraftReplacementState(
-                                    initialText = messageType.body,
-                                    type = DraftType.EDIT_CAPTION,
+                                is GalleryMessageType -> createEditDraftState(
                                     editEventId = eventOrTransactionId,
-                                    // Not supported yet, TODO formatted edits?
-                                    //htmlBody = messageType.formatted?.body,
-                                    //intentionalMentions = // TODO?
+                                    body = messageType.body,
+                                    formattedBody = messageType.formatted,
+                                    type = DraftType.EDIT_CAPTION,
+                                    hasRoomMention = eventContent.isRoomMention == true,
                                 )
 
                                 is LocationMessageType,
@@ -2973,21 +2978,39 @@ class ConversationViewModel(
         }
     }
 
-    fun createInitialDraftReplacementState(
-        initialText: String,
+    fun createEditDraftState(
+        editEventId: EventOrTransactionId?,
+        body: String,
+        formattedBody: FormattedBody?,
         type: DraftType,
-        editEventId: EventOrTransactionId? = null,
-    ) = DraftStateWrapper(
-        textFieldState = MatrixMarkdownTextFieldState(
-            initialText = initialText,
-            initialSelection = TextRange(initialText.length)
-        ),
-        auxState = DraftAuxState(
-            type = type,
-            editEventId = editEventId,
-            initialBody = initialText,
-        ),
-    )
+        hasRoomMention: Boolean,
+        preferredFormat: ComposerFormat = preferredComposerFormat.value,
+    ): DraftStateWrapper {
+        val (initialText, initialEntities) = when (preferredFormat) {
+            ComposerFormat.PLAIN -> Pair(body, emptyList())
+            ComposerFormat.MARKDOWN -> formattedBody?.takeIf { it.format == MessageFormat.HTML }?.let { formatted ->
+                MatrixMarkdownParser(
+                    roomMarkdownFeatures.value,
+                    MessageFormatDefaults.parseStyle,
+                ).fromHtml(formatted.body, allowRoomMention = hasRoomMention).let {
+                    Pair(it.text, it.entities)
+                }
+            } ?: Pair(body, emptyList())
+            ComposerFormat.HTML -> Pair(formattedBody?.takeIf { it.format == MessageFormat.HTML }?.body ?: body, emptyList())
+        }
+        return DraftStateWrapper(
+            textFieldState = MatrixMarkdownTextFieldState(
+                initialText = initialText,
+                initialSelection = TextRange(initialText.length),
+                initialEntities = initialEntities,
+            ),
+            auxState = DraftAuxState(
+                type = type,
+                editEventId = editEventId,
+                initialBody = initialText,
+            ),
+        )
+    }
 
     fun toggleReaction(eventOrTransactionId: EventOrTransactionId, emoji: String): Boolean {
         // Can only send reactions on the original timeline we had them rendered :(
