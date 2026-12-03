@@ -2382,6 +2382,38 @@ class KeyboardActionHandler(
                         }
                     }
                 }
+                Action.Global.IgnoreUser -> {
+                    val sessionId = SessionId(args.firstOrNull().orActionValidationError())
+                    val userId = UserId(args.getOrNull(1).orActionValidationError())
+                    if (userId == sessionId) {
+                        ActionResult.Inapplicable
+                    } else {
+                        val client = UiState.currentClientFor(sessionId) ?: return ActionResult.Failure("Client not ready")
+                        context.launchActionAsync(
+                            "ignoreUser/$sessionId/$userId",
+                            GlobalActionsScope,
+                            Dispatchers.IO,
+                            "ignoreUser/$sessionId/$userId",
+                            notifyProcessing = true,
+                        ) {
+                            client.ignoreUser(userId).toActionResult()
+                        }
+                    }
+                }
+                Action.Global.UnignoreUser -> {
+                    val sessionId = SessionId(args.firstOrNull().orActionValidationError())
+                    val userId = UserId(args.getOrNull(1).orActionValidationError())
+                    val client = UiState.currentClientFor(sessionId) ?: return ActionResult.Failure("Client not ready")
+                    context.launchActionAsync(
+                        "unignoreUser/$sessionId/$userId",
+                        GlobalActionsScope,
+                        Dispatchers.IO,
+                        "unignoreUser/$sessionId/$userId",
+                        notifyProcessing = true,
+                    ) {
+                        client.unignoreUser(userId).toActionResult()
+                    }
+                }
                 Action.Global.HandleOAuthResponse -> {
                     val path = args.firstOrNull().orActionValidationError()
                     context.launchActionAsync(

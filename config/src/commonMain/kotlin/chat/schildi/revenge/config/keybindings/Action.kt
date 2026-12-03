@@ -36,6 +36,8 @@ sealed interface Action {
         ConsumeLink(args = listOf(ActionArgumentAnyOf(*DeepLink.arguments.toTypedArray(), *AttachmentUri.arguments.toTypedArray()))),
         EnableImagePack(args = listOf(ActionArgumentPrimitive.SessionId, RoomIdRelaxed, StateKey)),
         DisableImagePack(args = listOf(ActionArgumentPrimitive.SessionId, RoomIdRelaxed, StateKey)),
+        IgnoreUser(aliases = listOf("blockUser"), args = listOf(ActionArgumentPrimitive.SessionId, ActionArgumentPrimitive.UserId)),
+        UnignoreUser(aliases = listOf("unblockUser"), args = listOf(ActionArgumentPrimitive.SessionId, ActionArgumentPrimitive.UserId)),
         // Alias is important here, it's what browsers will send us while assuming we speak HTTP
         HandleOAuthResponse(aliases = listOf("GET"), args = listOf(ActionArgumentPrimitive.OAuthCallbackPath, ActionArgumentRepeatable(ActionArgumentPrimitive.Ignored))),
         Logout(args = listOf(ActionArgumentPrimitive.SessionId)),
