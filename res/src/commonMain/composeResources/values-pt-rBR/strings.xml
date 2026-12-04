@@ -441,4 +441,6 @@
     <string name="pref_hide_media_always_short">Sempre</string>
     <string name="threads_title">Tópicos</string>
     <string name="action_show_threads">Mostrar tópicos</string>
+    <string name="hint_composer_video_caption">Legenda do vídeo</string>
+    <string name="hint_composer_image_caption">Legenda da imagem</string>
 </resources>
