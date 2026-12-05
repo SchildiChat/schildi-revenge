@@ -38,6 +38,7 @@ sealed interface Action {
         DisableImagePack(args = listOf(ActionArgumentPrimitive.SessionId, RoomIdRelaxed, StateKey)),
         IgnoreUser(aliases = listOf("blockUser"), args = listOf(ActionArgumentPrimitive.SessionId, ActionArgumentPrimitive.UserId)),
         UnignoreUser(aliases = listOf("unblockUser"), args = listOf(ActionArgumentPrimitive.SessionId, ActionArgumentPrimitive.UserId)),
+        CopyIgnoredUsers(args = listOf(ActionArgumentPrimitive.SessionId)),
         // Alias is important here, it's what browsers will send us while assuming we speak HTTP
         HandleOAuthResponse(aliases = listOf("GET"), args = listOf(ActionArgumentPrimitive.OAuthCallbackPath, ActionArgumentRepeatable(ActionArgumentPrimitive.Ignored))),
         Logout(args = listOf(ActionArgumentPrimitive.SessionId)),

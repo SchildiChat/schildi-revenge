@@ -2414,6 +2414,13 @@ class KeyboardActionHandler(
                         client.unignoreUser(userId).toActionResult()
                     }
                 }
+                Action.Global.CopyIgnoredUsers -> {
+                    val sessionId = SessionId(args.firstOrNull().orActionValidationError())
+                    val client = UiState.currentClientFor(sessionId) ?: return ActionResult.Failure("Client not ready")
+                    context.copyToClipboard(
+                    client.ignoredUsersFlow.value.joinToString(separator = "\n")
+                    )
+                }
                 Action.Global.HandleOAuthResponse -> {
                     val path = args.firstOrNull().orActionValidationError()
                     context.launchActionAsync(
