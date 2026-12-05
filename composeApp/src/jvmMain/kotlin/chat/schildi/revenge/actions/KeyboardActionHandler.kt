@@ -27,7 +27,6 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.toIntSize
-import androidx.lifecycle.viewModelScope
 import chat.schildi.revenge.preferences.RevengePrefs
 import chat.schildi.revenge.preferences.SETTINGS_MESSAGE_ID
 import chat.schildi.lib.preferences.ScPref
@@ -281,16 +280,24 @@ const val DEFAULT_MESSAGE_EXPIRY_DURATION = 5000L
 
 sealed interface AbstractAppMessage {
     val message: ComposableStringHolder
+    val isError: Boolean
     val timestamp: Long
     val uniqueId: String?
+    val globalId: String?
     val autoDismissDuration: Long?
     val dismissedTimestamp: Long?
     fun copyDismissed(dismissedTimestamp: Long): AbstractAppMessage
 }
 
+// Force app message to be globally unique via non-null globalId.
+// Messages that don't implement this can still be global, but not the other way round.
+sealed interface AbstractGlobalAppMessage : AbstractAppMessage {
+    override val globalId: String
+}
+
 data class AppMessage(
     override val message: ComposableStringHolder,
-    val isError: Boolean = false,
+    override val isError: Boolean = false,
     override val timestamp: Long = System.currentTimeMillis(),
     override val uniqueId: String? = null,
     override val autoDismissDuration: Long? = DEFAULT_MESSAGE_EXPIRY_DURATION,
@@ -298,6 +305,20 @@ data class AppMessage(
     val notificationTitle: ComposableStringHolder? = null,
 ) : AbstractAppMessage {
     override fun copyDismissed(dismissedTimestamp: Long) = copy(dismissedTimestamp = dismissedTimestamp)
+    override val globalId: String? = null
+}
+
+data class GlobalAppMessage(
+    override val message: ComposableStringHolder,
+    override val uniqueId: String,
+    override val isError: Boolean = false,
+    override val timestamp: Long = System.currentTimeMillis(),
+    override val autoDismissDuration: Long? = DEFAULT_MESSAGE_EXPIRY_DURATION,
+    override val dismissedTimestamp: Long? = null,
+    val notificationTitle: ComposableStringHolder? = null,
+) : AbstractGlobalAppMessage {
+    override fun copyDismissed(dismissedTimestamp: Long) = copy(dismissedTimestamp = dismissedTimestamp)
+    override val globalId = uniqueId
 }
 
 data class ConfirmActionAppMessage(
@@ -309,7 +330,9 @@ data class ConfirmActionAppMessage(
     val onDismiss: () -> Unit = {},
     val action: () -> Unit,
 ) : AbstractAppMessage {
+    override val isError = false
     override val uniqueId = MESSAGE_ID
+    override val globalId = null
     override val autoDismissDuration: Long? = null
     override fun copyDismissed(dismissedTimestamp: Long) = copy(dismissedTimestamp = dismissedTimestamp).also {
         onDismiss()
@@ -322,10 +345,12 @@ data class ConfirmActionAppMessage(
 data class VerificationRequestAppMessage(
     val request: ScIncomingVerificationRequest,
     override val dismissedTimestamp: Long? = null,
-) : AbstractAppMessage {
+) : AbstractGlobalAppMessage {
     override val message = request.message
+    override val isError = false
     override val timestamp: Long = request.ts
     override val uniqueId = "verificationRequest/${request.sessionId}/${request.request.details.flowId}"
+    override val globalId = uniqueId
     // 2 minutes as upstream does it for verification requests
     override val autoDismissDuration = 120_000L
     override fun copyDismissed(dismissedTimestamp: Long) = copy(dismissedTimestamp = dismissedTimestamp)
@@ -493,11 +518,29 @@ class KeyboardActionHandler(
     private val pendingKeyTriggersInAction = ConcurrentHashMap<KeyTrigger, Unit>()
 
     init {
-        val creationTs = System.currentTimeMillis()
-        UiState.globalMessageBoard.onEach {
-            // Ignore replay of messages before this window was created.
-            if (it.timestamp > creationTs) {
-                publishMessage(it)
+        UiState.globalMessageBoard.onEach { globalMessages ->
+            // Post new global notifications
+            globalMessages.values.forEach { message ->
+                if (message.dismissedTimestamp != null) {
+                    log.e("Found dismissed global app message persisted: ${message.globalId}")
+                    UiState.dismissGlobalAppMessage(message)
+                } else if (message.autoDismissDuration?.let { message.timestamp + it < System.currentTimeMillis() } == true) {
+                    log.d("Dismissing global app message ${message.globalId}")
+                    UiState.dismissGlobalAppMessage(message)
+                } else if (message !in messageBoard.value) {
+                    publishMessage(message)
+                }
+            }
+            // Dismiss no longer existing notifications
+            _messageBoard.update { messages ->
+                messages.map { message ->
+                    if (message.globalId != null && message.dismissedTimestamp == null && message.globalId !in globalMessages.keys) {
+                        // Raw copyDismissed(), not our own dismissed() wrapper - no need to hook this back into UiState
+                        message.copyDismissed(System.currentTimeMillis())
+                    } else {
+                        message
+                    }
+                }.toPersistentList()
             }
         }.launchIn(scope)
 
@@ -762,15 +805,28 @@ class KeyboardActionHandler(
 
     fun dismissMessage(uniqueId: String) {
         val now = System.currentTimeMillis()
-        _messageBoard.update {
-            it.map {
-                if (it.uniqueId == uniqueId) {
-                    it.copyDismissed(dismissedTimestamp = it.dismissedTimestamp ?: now)
+        _messageBoard.update { messages ->
+            messages.map { message ->
+                if (message.uniqueId == uniqueId) {
+                    // Don't remove just yet so UI can render dismiss animation
+                    message.dismissed(now)
                 } else {
-                    it
+                    message
                 }
             }.toPersistentList()
         }
+    }
+
+    private fun AbstractAppMessage.dismissed(now: Long = System.currentTimeMillis()): AbstractAppMessage {
+        // Also dismiss globally if needed
+        if (this is AbstractGlobalAppMessage) {
+            UiState.dismissGlobalAppMessage(this)
+        } else {
+            globalId?.let {
+                UiState.dismissGlobalAppMessage(it)
+            }
+        }
+        return copyDismissed(dismissedTimestamp = dismissedTimestamp ?: now)
     }
 
     fun cleanUpMessageBoard() {
@@ -783,7 +839,7 @@ class KeyboardActionHandler(
                     if (it.dismissedTimestamp?.let { now > it + DEFAULT_MESSAGE_EXPIRY_DURATION * 2 } == true) {
                         null
                     } else if (it.autoDismissDuration?.let { duration -> now > it.timestamp + duration } == true) {
-                        it.copyDismissed(dismissedTimestamp = now)
+                        it.dismissed(now)
                     } else {
                         it
                     }
@@ -1944,7 +2000,7 @@ class KeyboardActionHandler(
                             it
                         } else {
                             wasEmpty = false
-                            it.map { it.copyDismissed(dismissedTimestamp = now) }.toPersistentList()
+                            it.map { it.dismissed(now) }.toPersistentList()
                         }
                     }
                     if (wasEmpty) {

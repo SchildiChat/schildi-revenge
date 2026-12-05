@@ -32,6 +32,7 @@ import chat.schildi.revenge.actions.actionProvider
 import chat.schildi.revenge.actions.toCopyAction
 import chat.schildi.revenge.compose.focus.keyFocusable
 import chat.schildi.resources.toStringHolder
+import chat.schildi.revenge.actions.GlobalAppMessage
 import chat.schildi.revenge.model.verification.RevengeDeviceVerificationProvider
 import kotlinx.collections.immutable.ImmutableList
 import org.jetbrains.compose.resources.stringResource
@@ -60,15 +61,15 @@ fun AppMessages(
                     horizontalArrangement = Dimens.horizontalArrangement,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val isError = (message as? AppMessage)?.isError == true
                     Text(
                         message.message.render(),
-                        color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                        color = if (message.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.weight(1f),
                     )
                     // Decoration
                     when (message) {
+                        is GlobalAppMessage,
                         is AppMessage -> {}
                         is ConfirmActionAppMessage -> {
                             val keyHandler = LocalKeyboardActionHandler.current

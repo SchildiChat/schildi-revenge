@@ -95,16 +95,13 @@ class DeviceVerificationProvider(
                 ts = now,
                 request = verificationRequest,
             )
-            if (UiState.postIncomingVerificationRequest(request)) {
-                scope.launch {
-                    platformNotify(
-                        id = request.toNotificationId(),
-                        title = request.title.renderSuspend(),
-                        message = request.summary.renderSuspend(),
-                    )
-                }
-            } else {
-                log.e("Could not post notification request $request, queue full?")
+            UiState.postIncomingVerificationRequest(request)
+            scope.launch {
+                platformNotify(
+                    id = request.toNotificationId(),
+                    title = request.title.renderSuspend(),
+                    message = request.summary.renderSuspend(),
+                )
             }
         }
     }

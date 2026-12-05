@@ -4,13 +4,13 @@ import chat.schildi.matrixsdk.StaticRevengeSdkConfig
 import chat.schildi.matrixsdk.clientCreationSettingsFlow
 import chat.schildi.revenge.preferences.RevengePrefs
 import chat.schildi.lib.preferences.ScPrefs
-import chat.schildi.revenge.actions.AbstractAppMessage
-import chat.schildi.revenge.actions.AppMessage
 import chat.schildi.revenge.actions.KeyboardActionHandler
 import chat.schildi.revenge.actions.VerificationRequestAppMessage
 import chat.schildi.resources.ComposableStringHolder
 import chat.schildi.resources.StringResourceHolder
 import chat.schildi.resources.toStringHolder
+import chat.schildi.revenge.actions.AbstractGlobalAppMessage
+import chat.schildi.revenge.actions.GlobalAppMessage
 import chat.schildi.revenge.actions.platformGlobalContext
 import chat.schildi.revenge.config.ConfigWatchers
 import chat.schildi.revenge.model.LoadCheckPoint
@@ -34,10 +34,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.combineTransform
@@ -95,8 +93,8 @@ object UiState {
     private val _trayIconRecreationCounter = MutableStateFlow(0)
     val trayIconRecreationCounter = _trayIconRecreationCounter.asStateFlow()
 
-    private val _globalMessageBoard = MutableSharedFlow<AbstractAppMessage>(3)
-    val globalMessageBoard = _globalMessageBoard.asSharedFlow()
+    private val _globalMessageBoard = MutableStateFlow<Map<String, AbstractGlobalAppMessage>>(emptyMap())
+    val globalMessageBoard = _globalMessageBoard.asStateFlow()
 
     val globalLoadState = LoadStateHolder()
 
@@ -135,16 +133,16 @@ object UiState {
             Res.readBytes("files/keybindings-default.toml").decodeToString()
         },
         onReloadSuccess = {
-            _globalMessageBoard.tryEmit(
-                AppMessage(
+            publishGlobalAppMessage(
+                GlobalAppMessage(
                     message = Res.string.toast_key_config_reload_success.toStringHolder(),
                     uniqueId = MESSAGE_ID_KEY_CONFIG,
                 )
             )
         },
         onError = { error ->
-            _globalMessageBoard.tryEmit(
-                AppMessage(
+            publishGlobalAppMessage(
+                GlobalAppMessage(
                     message = StringResourceHolder(
                         Res.string.toast_key_config_reload_error,
                         (error?.message ?: "Unknown").toStringHolder()
@@ -467,9 +465,25 @@ object UiState {
         disabledSessions.update { it - sessionId }
     }
 
-    fun postIncomingVerificationRequest(request: ScIncomingVerificationRequest): Boolean {
-        return _globalMessageBoard.tryEmit(
-            VerificationRequestAppMessage(request)
-        )
+    fun postIncomingVerificationRequest(request: ScIncomingVerificationRequest) {
+        publishGlobalAppMessage(VerificationRequestAppMessage(request))
+    }
+
+    private fun publishGlobalAppMessage(message: AbstractGlobalAppMessage) {
+        _globalMessageBoard.update {
+            it + (message.globalId to message)
+        }
+    }
+
+    fun dismissGlobalAppMessage(message: AbstractGlobalAppMessage) {
+        _globalMessageBoard.update {
+            it.filter { it.value != message }
+        }
+    }
+
+    fun dismissGlobalAppMessage(globalMessageId: String) {
+        _globalMessageBoard.update {
+            it - globalMessageId
+        }
     }
 }
