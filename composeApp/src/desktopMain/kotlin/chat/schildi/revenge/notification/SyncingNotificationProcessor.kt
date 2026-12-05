@@ -132,5 +132,6 @@ fun SyncNotification.toNotificationData(timestamp: Long) = eventId?.let { eventI
         content = content,
         hasMention = hasMention,
         roomJoinRule = roomInfo.joinRule,
+        canSendMessage = false, // TODO?
     )
 }

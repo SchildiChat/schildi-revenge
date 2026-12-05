@@ -1,7 +1,7 @@
 package chat.schildi.revenge
 
 object MatrixSdkMetadata {
-    const val ELEMENT_VERSION = "26.11.1"
-    const val SCHILDI_NEXT_REVISION = "92c483c3a4b9c3f1a4467c56d8dd9540806b0c93"
+    const val ELEMENT_VERSION = "26.12.0"
+    const val SCHILDI_NEXT_REVISION = "5816e8afe24908517acfbedc5f794f3ca6eb29d3"
 }
 

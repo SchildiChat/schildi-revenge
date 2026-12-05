@@ -88,6 +88,7 @@ import chat.schildi.revenge.model.platformOnMessageSent
 import chat.schildi.revenge.model.shouldApplyMediaPolicy
 import chat.schildi.revenge.model.shouldSendTypingIndicator
 import chat.schildi.revenge.model.toFormattedDraft
+import chat.schildi.revenge.model.toSdkImageInfo
 import chat.schildi.revenge.notification.platformAutoDismissNotification
 import chat.schildi.revenge.notification.platformDismissNotification
 import chat.schildi.revenge.plaintext.EventTextFormat
@@ -1262,12 +1263,12 @@ class ConversationViewModel(
                             val sticker = draft.fullBodyCustomEmote?.takeIf { draft.isValidSticker }
                             if (sticker != null) {
                                 currentTimeline.sendSticker(
-                                    url = sticker.image.uri,
                                     body = sticker.image.alt
                                         ?: sticker.image.emoteShortcode
                                         ?: sticker.image.title
                                         ?: sticker.image.id,
-                                    info = sticker.packInfo,
+                                    url = sticker.image.uri,
+                                    info = sticker.toSdkImageInfo(),
                                     inReplyToEventId = draft.inReplyTo?.eventId,
                                 )
                             } else {

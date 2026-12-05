@@ -19,10 +19,14 @@ import io.element.android.libraries.di.SessionsCacheDirectory
 import io.element.android.libraries.di.SessionsFilesDirectory
 import io.element.android.libraries.di.annotations.AppCoroutineScope
 import io.element.android.libraries.matrix.api.auth.OAuthRedirectUrlProvider
+import io.element.android.libraries.matrix.impl.proxy.ProxyProvider
+import io.element.android.libraries.network.useragent.UserAgentProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import org.matrix.rustcomponents.sdk.HttpSettings
+import org.matrix.rustcomponents.sdk.RequestConfig
 import java.io.File
 
 val RevengeOkHttpClient = OkHttpClient.Builder().apply {
@@ -118,6 +122,31 @@ object AppModule {
     fun providesOAuthRedirectUrlProvider(): OAuthRedirectUrlProvider {
         return RevengeOAuthRedirectUrlProvider
     }
+
+    @SingleIn(AppScope::class)
+    @Provides
+    fun provideHttpSettings(
+        userAgentProvider: UserAgentProvider,
+        proxyProvider: ProxyProvider,
+    ): HttpSettings = HttpSettings(
+        disableSslVerification = false,
+        // Workaround for non-nullable proxy parameter in the SDK, since each call to the ClientBuilder returns a new reference we need to keep
+        proxy = proxyProvider.provides(),
+        userAgent = userAgentProvider.provide(),
+        additionalRootCertificates = null,
+        disableBuiltInRootCertificates = false,
+    )
+
+    @SingleIn(AppScope::class)
+    @Provides
+    fun provideRequestConfig(): RequestConfig = RequestConfig(
+        timeout = 30_000uL,
+        // retryLimit must be non-zero for the SDK to retry API calls in case of error (including 429 Too Many Requests error).
+        retryLimit = 3u,
+        // Use default values for the rest
+        maxConcurrentRequests = null,
+        maxRetryTime = null,
+    )
 }
 
 expect val RevengeOAuthRedirectUrlProvider: OAuthRedirectUrlProvider

@@ -17,7 +17,7 @@ import org.matrix.rustcomponents.sdk.RoomVersions
 class RustHomeserverCapabilitiesProvider(
     private val homeserverCapabilities: HomeserverCapabilities,
     private val dispatcher: CoroutineDispatcher,
-) : HomeserverCapabilitiesProvider {
+) : HomeserverCapabilitiesProvider, AutoCloseable {
     override suspend fun refresh(): Result<Unit> = withContext(dispatcher) {
         runCatchingExceptions {
             homeserverCapabilities.refresh()
@@ -41,4 +41,8 @@ class RustHomeserverCapabilitiesProvider(
         homeserverCapabilities.roomVersions()
     }
     // SC end
+
+    override fun close() {
+        homeserverCapabilities.destroy()
+    }
 }

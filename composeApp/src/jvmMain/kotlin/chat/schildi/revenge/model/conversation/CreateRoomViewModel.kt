@@ -106,7 +106,7 @@ class CreateRoomViewModel(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val availableRoomVersions = clientFlow.map { client ->
-        client?.homeserverCapabilities()?.roomVersions()
+        client?.homeserverCapabilities?.roomVersions()
             ?.onFailure { log.e("Failed to fetch available room versions", it) }
             ?.getOrNull()
     }.stateIn(viewModelScope, SharingStarted.Lazily, null)
