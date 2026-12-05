@@ -229,7 +229,8 @@ sealed interface Action {
         BanUser(aliases = listOf("ban"), args = listOf(ActionArgumentPrimitive.UserIdInRoom, OptionalReason)),
         UnbanUser(aliases = listOf("unban"), args = listOf(ActionArgumentPrimitive.UserIdNotInRoom, OptionalReason)),
         CopyRoomId,
-        CopyRoomMatrixToLink(aliases = listOf("copyRoomLink", "copyMatrixToLink")),
+        CopyRoomMatrixToLink(aliases = listOf("copyRoomMatrixToLink", "copyMatrixToRoomLink")),
+        CopyRoomMatrixLink(aliases = listOf("copyRoomLink", "copyRoomMatrixLink", "copyMatrixRoomLink")),
         SetRoomUserDisplayName(aliases = listOf("myroomnick"), args = listOf(ActionArgumentOptional(ActionArgumentPrimitive.UserName))),
         SetRoomUserAvatar(aliases = listOf("myroomavatar"), args = listOf(ActionArgumentOptional(ActionArgumentPrimitive.Mxc))),
         SetRoomNotifications(args = listOf(ActionArgumentPrimitive.RoomNotificationSetting)),
@@ -285,8 +286,9 @@ sealed interface Action {
         CopyMxc,
         CopyContentLink,
         OpenContentLinks,
-        CopyEventMatrixToLink(aliases = listOf("copyMessageLink")),
-        FollowMatrixToLink(args = listOf(ActionArgumentOptional(ActionArgumentPrimitive.PositiveOffset))),
+        CopyEventMatrixToLink(aliases = listOf("copyMessageMatrixToLink", "copyMatrixToEventLink", "copyMatrixToMessageLink")),
+        CopyEventMatrixLink(aliases = listOf("copyMessageLink", "copyEventLink", "copyMessageMatrixLink", "copyEventMatrixLink", "copyMatrixEventLink", "copyMatrixMessageLink")),
+        FollowMatrixLink(aliases = listOf("followMatrixLink", "followMatrixToLink"), args = listOf(ActionArgumentOptional(ActionArgumentPrimitive.PositiveOffset))),
         Redact(aliases = listOf("rm", "del", "delete")),
         JumpToRepliedTo,
         DownloadFile,
@@ -314,7 +316,8 @@ sealed interface Action {
         override val aliases: kotlin.collections.List<String> = emptyList(),
         override val args: kotlin.collections.List<ActionArgument> = emptyList()
     ) : Action {
-        CopyUserMatrixToLink(aliases = listOf("copyUserLink")),
+        CopyUserMatrixToLink(aliases = listOf("copyUserMatrixToLink", "copyMatrixToUserLink")),
+        CopyUserMatrixLink(aliases = listOf("copyUserLink", "copyUserMatrixLink", "copyMatrixUserLink")),
     }
 }
 

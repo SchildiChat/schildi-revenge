@@ -47,6 +47,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
+import org.matrix.rustcomponents.sdk.matrixRoomAliasPermalink
 import shire.res.generated.resources.Res
 import shire.res.generated.resources.action_leave
 import shire.res.generated.resources.action_leave_room_prompt
@@ -255,6 +256,11 @@ class RoomActionProvider(
             }
             Action.Room.CopyRoomMatrixToLink -> {
                 room.getPermalink().mapActionResult {
+                    context.copyToClipboard(it)
+                }
+            }
+            Action.Room.CopyRoomMatrixLink -> {
+                room.getMatrixPermalink().mapActionResult {
                     context.copyToClipboard(it)
                 }
             }

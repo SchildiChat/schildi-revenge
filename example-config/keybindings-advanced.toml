@@ -95,7 +95,7 @@ event = [
     { key = "Y", ctrl = true, action = "CopyEventId" },
     { key = "Y", ctrl = true, shift = true, action = "CopyFormattedBody" },
     { key = "Y", alt = true, shift = true, action = "CopyMxc" },
-    { key = "B", shift = true, action = "FollowMatrixToLink" },
+    { key = "B", shift = true, action = "FollowMatrixLink" },
     { key = "B", action = "OpenContentLinks" },
     { key = "B", ctrl = true, action = "CopyContentLink" },
     { key = "D", ctrl = true, action = "Redact" },

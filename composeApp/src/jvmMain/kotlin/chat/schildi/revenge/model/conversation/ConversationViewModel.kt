@@ -2700,18 +2700,32 @@ class ConversationViewModel(
                         } ?: ActionResult.Inapplicable
                     }
 
-                    Action.Event.FollowMatrixToLink -> {
+                    Action.Event.CopyEventMatrixLink -> {
+                        eventId?.let {
+                            val room = baseRoom.value ?: return@let ActionResult.Failure("Room not ready")
+                            launchActionAsync(
+                                "copyEventMatrixLink",
+                                viewModelScope,
+                            ) {
+                                room.getMatrixPermalinkFor(eventId).mapActionResult {
+                                    copyToClipboard(it)
+                                }
+                            }
+                        } ?: ActionResult.Inapplicable
+                    }
+
+                    Action.Event.FollowMatrixLink -> {
                         val offset = args.firstOrNull()?.let {
                             it.toIntOrNull()?.takeIf { it >= 0 }.orActionValidationError()
                         } ?: 0
                         messageMetadata?.preFormattedContent?.let { content ->
-                            val links = content.extractMatrixToLinks()
+                            val links = content.extractMatrixLinks()
                             if (offset >= links.size) {
                                 ActionResult.Inapplicable
                             } else {
                                 val link = links[offset]
                                 context.launchActionAsync(
-                                    "followMatrixToLink",
+                                    "followMatrixLink",
                                     viewModelScope,
                                 ) {
                                     val destinationResult = when (link) {

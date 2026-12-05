@@ -11,6 +11,7 @@ import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.core.UserId
 import org.matrix.rustcomponents.sdk.matrixToUserPermalink
+import org.matrix.rustcomponents.sdk.matrixUserPermalink
 
 class UserActionProvider(
     val sessionId: SessionId,
@@ -36,6 +37,10 @@ class UserActionProvider(
         return when (action) {
             Action.User.CopyUserMatrixToLink -> {
                 val link = matrixToUserPermalink(userId.value)
+                context.copyToClipboard(link)
+            }
+            Action.User.CopyUserMatrixLink -> {
+                val link = matrixUserPermalink(userId.value)
                 context.copyToClipboard(link)
             }
         }

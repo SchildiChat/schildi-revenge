@@ -18,7 +18,7 @@ fun MatrixBodyParseResult.extractUrls(): List<String> = text.getStringAnnotation
 fun MatrixBodyParseResult.firstPreviewUrl(requireExplicitHttps: Boolean): String? =
     extractUrls().firstOrNull { !requireExplicitHttps || it.startsWith("https://") }
 
-fun MatrixBodyParseResult.extractMatrixToLinks(): List<MatrixToLink> {
+fun MatrixBodyParseResult.extractMatrixLinks(): List<MatrixToLink> {
     return (
         text.getStringAnnotations(
             MatrixBodyAnnotations.ROOM_LINK,

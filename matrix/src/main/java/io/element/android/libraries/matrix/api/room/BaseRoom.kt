@@ -174,6 +174,8 @@ interface BaseRoom : Closeable {
     suspend fun setRoomUserDisplayName(displayName: String?): Result<Unit>
     suspend fun setRoomUserAvatarMxc(avatarUrl: String?): Result<Unit>
     suspend fun sendMultipleReceipts(receipts: Receipts): Result<Unit>
+    suspend fun getMatrixPermalink(join: Boolean = false): Result<String>
+    suspend fun getMatrixPermalinkFor(eventId: EventId): Result<String>
     // SC end
 
     /**

@@ -333,6 +333,16 @@ class RustBaseRoom(
             )
         }
     }
+    override suspend fun getMatrixPermalink(join: Boolean): Result<String> = withContext(roomDispatcher) {
+        runCatchingExceptions {
+            innerRoom.matrixPermalink(join = join)
+        }
+    }
+    override suspend fun getMatrixPermalinkFor(eventId: EventId): Result<String> = withContext(roomDispatcher) {
+        runCatchingExceptions {
+            innerRoom.matrixEventPermalink(eventId.value)
+        }
+    }
     // SC end
 
     override suspend fun saveComposerDraft(composerDraft: ComposerDraft, threadRoot: ThreadId?): Result<Unit> = withContext(roomDispatcher) {
