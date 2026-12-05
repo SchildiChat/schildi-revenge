@@ -20,6 +20,10 @@ private val emojiCatalog by lazy {
     Emoji.list().map { ComposerEmojiSuggestion(it.details.string, it.details.aliases, it.details.description) }
 }
 
+private val SUGGESTED_EMOJIS = arrayOf(
+    "\uD83D\uDC4D", "\uD83D\uDC4E", "❤️", "👏", "😂", "🐢"
+)
+
 class ComposerSuggestionsProvider(
     queryFlow: Flow<ComposerState>,
     userIdSuggestionsProvider: UserIdSuggestionsProvider,
@@ -69,9 +73,15 @@ class ComposerSuggestionsProvider(
 
                 // Recent emojis
                 if (query.allowsCustomEmote && shortcodePrefix.isBlank()) {
-                    val suggestions = recentEmojis.mapNotNull { (emoji, _) ->
+                    val recentSuggestions = recentEmojis.mapNotNull { (emoji, _) ->
                         recentEmojiSuggestion(emoji)
                     }.distinctBy { it.value }
+                    val suggestions = if (recentSuggestions.size < SUGGESTED_EMOJIS.size) {
+                        val builtInSuggestions = SUGGESTED_EMOJIS.mapNotNull(::recentEmojiSuggestion)
+                        (recentSuggestions + builtInSuggestions).distinctBy { it.value }
+                    } else {
+                        recentSuggestions
+                    }
                     return@combine ComposerSuggestionsState(suggestions.toImmutableList())
                 }
 
