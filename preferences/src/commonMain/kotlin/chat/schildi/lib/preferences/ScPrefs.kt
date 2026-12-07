@@ -229,6 +229,8 @@ import shire.res.generated.resources.pref_space_unread_counts_mode_messages
 import shire.res.generated.resources.pref_space_unread_counts_mode_title
 import shire.res.generated.resources.pref_threaded_replies_in_main_timeline_summary
 import shire.res.generated.resources.pref_threaded_replies_in_main_timeline_title
+import shire.res.generated.resources.pref_threaded_unread_counts_summary
+import shire.res.generated.resources.pref_threaded_unread_counts_title
 import shire.res.generated.resources.pref_threads_as_details_summary
 import shire.res.generated.resources.pref_threads_as_details_title
 import shire.res.generated.resources.pref_url_previews_in_e2ee_rooms_summary
@@ -578,6 +580,7 @@ object ScPrefs {
     // Misc
     val SHOW_ADVANCED_ROOM_CREATION_PARAMETERS = ScBoolPref("SHOW_ADVANCED_ROOM_CREATION_PARAMETERS", false, Res.string.pref_show_advanced_room_creation_parameters_title, Res.string.pref_show_advanced_room_creation_parameters_summary)
     val AUTOMATIC_BACK_PAGINATION = ScBoolPref("AUTOMATIC_BACK_PAGINATION", false, Res.string.pref_automatic_back_pagination_title)
+    val THREADED_UNREAD_COUNTS = ScBoolPref("THREADED_UNREAD_COUNTS", true, Res.string.pref_threaded_unread_counts_title, Res.string.pref_threaded_unread_counts_summary)
 
     // Advanced / low-level stuff
     val SKIKO_VSYNC = ScBoolPref("SKIKO_VSYNC", true, Res.string.pref_skiko_vsync_title, Res.string.pref_skiko_vsync_summary, requiresWindowRecreation = true, supportedOnPlatform = scPrefPlatformSupport.desktopOnly)
@@ -589,6 +592,7 @@ object ScPrefs {
             SHOW_DEV_INFOS,
             VIEW_HIDDEN_EVENTS,
             AUTOMATIC_BACK_PAGINATION,
+            THREADED_UNREAD_COUNTS,
             ALWAYS_SHOW_SDK_UNREAD_LINE,
             FORCE_OPEN_AT_UNREAD,
             RENDER_SPACE_ORDER_KEYS,

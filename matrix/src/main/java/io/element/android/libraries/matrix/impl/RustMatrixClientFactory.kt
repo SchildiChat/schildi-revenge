@@ -159,7 +159,7 @@ class RustMatrixClientFactory(
         sessionDelegate: ClientSessionDelegate,
         autoEnableEncryption: Boolean,
     ): ClientBuilder {
-        StaticRevengeSdkConfig.getOrLoad(scPreferencesStore) // SC
+        val settings = StaticRevengeSdkConfig.getOrLoad(scPreferencesStore) // SC
         return clientBuilderProvider.provide()
             .run {
                 sqliteStoreBuilderProvider.provide(sessionPaths)
@@ -189,7 +189,7 @@ class RustMatrixClientFactory(
                 )
             )
             .enableShareHistoryOnInvite(true)
-            .threadsEnabled(true /*featureFlagService.isFeatureEnabled(FeatureFlags.Threads)*/, threadSubscriptions = false)
+            .threadsEnabled(settings.threadedUnreadCounts /*featureFlagService.isFeatureEnabled(FeatureFlags.Threads)*/, threadSubscriptions = false)
             .run {
                 if (isMessageSearchAvailable) {
                     // The index is encrypted at rest with the same secret the SDK's SQLite stores

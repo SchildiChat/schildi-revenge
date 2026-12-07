@@ -572,6 +572,8 @@
     <string name="pref_notification_action_primary_title">Primary notification action</string>
     <string name="pref_notification_action_secondary_title">Secondary notification action</string>
     <string name="pref_automatic_back_pagination_title">Automatic back pagination</string>
+    <string name="pref_threaded_unread_counts_title">Threaded unread counts</string>
+    <string name="pref_threaded_unread_counts_summary">Exclude thread replies from room unread counts</string>
 
     <string name="pref_message_font_size_title">Message font size</string>
     <string name="pref_message_font_size_summary">Scaled pixel text size for messages (while respecting global render and font scale settings)</string>

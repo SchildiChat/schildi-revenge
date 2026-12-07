@@ -9,12 +9,14 @@ import java.util.concurrent.atomic.AtomicReference
 data class ClientCreationSettings(
     val sqlitePoolLimit: UInt,
     val enableAutomaticBackPagination: Boolean,
+    val threadedUnreadCounts: Boolean,
 )
 
 fun ScPreferencesStore.clientCreationSettingsFlow() = combinedSettingFlow { lookup ->
     ClientCreationSettings(
         sqlitePoolLimit = ScPrefs.SDK_SQLITE_MAX_POOL_SIZE.safeLookup(lookup).toUInt(),
         enableAutomaticBackPagination = ScPrefs.AUTOMATIC_BACK_PAGINATION.safeLookup(lookup),
+        threadedUnreadCounts = ScPrefs.THREADED_UNREAD_COUNTS.safeLookup(lookup),
     )
 }
 
