@@ -171,6 +171,8 @@ import shire.res.generated.resources.pref_pin_favorites_summary
 import shire.res.generated.resources.pref_pin_favorites_title
 import shire.res.generated.resources.pref_render_silent_unread_summary
 import shire.res.generated.resources.pref_render_silent_unread_title
+import shire.res.generated.resources.pref_send_jumps_to_bottom_summary
+import shire.res.generated.resources.pref_send_jumps_to_bottom_title
 import shire.res.generated.resources.pref_sort_with_silent_unread_summary
 import shire.res.generated.resources.pref_sort_with_silent_unread_title
 import shire.res.generated.resources.pseudo_space_accounts_summary
@@ -479,6 +481,7 @@ object ScPrefs {
     val FLOATING_DATE = ScBoolPref("FLOATING_DATE", true, Res.string.pref_floating_date_title, Res.string.pref_floating_date_summary)
     val OPEN_AT_UNREAD = ScBoolPref("OPEN_AT_UNREAD", false, Res.string.pref_open_at_unread_title, Res.string.pref_open_at_unread_summary)
     val FORCE_OPEN_AT_UNREAD = ScBoolPref("FORCE_OPEN_AT_UNREAD", false, Res.string.pref_force_open_at_unread_title, Res.string.pref_force_open_at_unread_summary, dependencies = OPEN_AT_UNREAD.asDependencies())
+    val SEND_JUMPS_TO_BOTTOM = ScBoolPref("SEND_JUMPS_TO_BOTTOM", true, Res.string.pref_send_jumps_to_bottom_title, Res.string.pref_send_jumps_to_bottom_summary)
 
     enum class MessageSwipeAction {
         NONE,
@@ -665,6 +668,7 @@ object ScPrefs {
         )),
         ScPrefScreen("CONVERSATION", Res.string.pref_category_conversation, Res.string.pref_category_conversation_summary, listOf(
             OPEN_AT_UNREAD,
+            SEND_JUMPS_TO_BOTTOM,
             THREAD_REPLIES_IN_MAIN_TIMELINE,
             FLOATING_DATE,
             ScPrefCategory("MESSAGE_ACTIONS", Res.string.pref_category_message_actions, null, listOf(

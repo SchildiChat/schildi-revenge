@@ -85,6 +85,7 @@ import chat.schildi.revenge.model.canSendEmpty
 import chat.schildi.revenge.model.getCurrentCompletionEntity
 import chat.schildi.revenge.model.intentionalMentions
 import chat.schildi.revenge.model.platformOnMessageSent
+import chat.schildi.revenge.model.sendsNewTimelineMessage
 import chat.schildi.revenge.model.shouldApplyMediaPolicy
 import chat.schildi.revenge.model.shouldSendTypingIndicator
 import chat.schildi.revenge.model.toFormattedDraft
@@ -1372,6 +1373,11 @@ class ConversationViewModel(
                     log.v("Message sent successfully in $roomId")
                     sent = true
                     platformOnMessageSent(sessionId, roomId)
+                    if (draft.type.sendsNewTimelineMessage() &&
+                        scPreferencesStore.getSetting(ScPrefs.SEND_JUMPS_TO_BOTTOM)
+                    ) {
+                        jumpToBottom()
+                    }
                     ActionResult.Success()
                 } else {
                     log.w("Failed to send message in $roomId", result.exceptionOrNull())
@@ -1974,16 +1980,7 @@ class ConversationViewModel(
                     }
                 }
 
-                Action.Conversation.JumpToBottom -> {
-                    timelineController.value?.focusOnLive() ?: run {
-                        log.e("Could not find timeline controller")
-                        return@run ActionResult.Failure("Timeline not ready")
-                    }
-                    _targetEvent.update {
-                        EventJumpTarget.Index(0).navigateFrom(it)
-                    }
-                    ActionResult.Success()
-                }
+                Action.Conversation.JumpToBottom -> jumpToBottom()
 
                 Action.Conversation.JumpToEventId -> {
                     val eventId = EventId(args.firstOrNull().orActionValidationError())
@@ -2345,6 +2342,17 @@ class ConversationViewModel(
                     EventJumpTarget.Event(eventId).navigateFrom(it)
                 }
             }
+    }
+
+    private fun jumpToBottom(): ActionResult {
+        timelineController.value?.focusOnLive() ?: run {
+            log.e("Could not find timeline controller")
+            return ActionResult.Failure("Timeline not ready")
+        }
+        _targetEvent.update {
+            EventJumpTarget.Index(0).navigateFrom(it)
+        }
+        return ActionResult.Success()
     }
 
     private fun ActionContext.markEventAsRead(eventId: EventId, receiptType: ReceiptType): ActionResult {

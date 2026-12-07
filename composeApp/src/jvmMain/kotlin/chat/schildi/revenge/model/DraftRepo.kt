@@ -82,6 +82,19 @@ fun DraftType.canSendEmpty() = when (this) {
     else -> false
 }
 
+fun DraftType.sendsNewTimelineMessage() = when (this) {
+    DraftType.TEXT,
+    DraftType.NOTICE,
+    DraftType.EMOTE,
+    DraftType.STICKER,
+    DraftType.ATTACHMENT,
+    DraftType.CUSTOM_EVENT -> true
+    DraftType.REACTION,
+    DraftType.EDIT,
+    DraftType.EDIT_CAPTION,
+    DraftType.CUSTOM_STATE_EVENT -> false
+}
+
 
 sealed interface Attachment {
     val file: File
