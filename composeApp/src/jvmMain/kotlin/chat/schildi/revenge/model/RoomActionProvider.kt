@@ -22,7 +22,6 @@ import chat.schildi.revenge.config.keybindings.ActionArgumentPrimitive
 import chat.schildi.revenge.config.keybindings.ActionRoomNotificationSetting
 import chat.schildi.revenge.config.keybindings.KeyTrigger
 import chat.schildi.revenge.model.invites.SeenInvitesStore
-import chat.schildi.revenge.notification.platformAutoDismissNotification
 import chat.schildi.revenge.notification.platformDismissNotification
 import chat.schildi.revenge.toPrettyJson
 import chat.schildi.revenge.util.matrix.updateAccountData
@@ -54,6 +53,9 @@ import shire.res.generated.resources.action_leave_room_prompt
 import shire.res.generated.resources.action_leave_unnamed_room_prompt
 import shire.res.generated.resources.action_reject
 import shire.res.generated.resources.action_reject_room_invite_prompt
+import shire.res.generated.resources.action_report
+import shire.res.generated.resources.action_report_event_prompt
+import shire.res.generated.resources.action_report_room_prompt
 import shire.res.generated.resources.command_copy_name_full_account_data
 import shire.res.generated.resources.command_copy_name_full_room_state
 import shire.res.generated.resources.toast_added_to_space
@@ -425,6 +427,20 @@ class RoomActionProvider(
                         RoomMember.Role.forPowerLevel(powerLevel),
                     ))
                 ).toActionResult()
+            }
+            Action.Room.ReportRoom -> {
+                val reason = args.firstOrNull()
+                context.withCriticalActionConfirmationSuspend(
+                    prompt = Res.string.action_report_room_prompt.toStringHolder(
+                        (room.info().name ?: roomId.value).toStringHolder()
+                    ),
+                    confirmText = Res.string.action_report.toStringHolder(),
+                    scope = GlobalActionsScope,
+                    coroutineContext = Dispatchers.IO,
+                    actionName = "reportRoom/$roomId",
+                ) {
+                    room.reportRoom(reason).toActionResult(notifySuccess = true)
+                }
             }
         }
     }

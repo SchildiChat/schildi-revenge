@@ -252,6 +252,7 @@ sealed interface Action {
         ConvertToGroup,
         SetPowerLevel(args = listOf(ActionArgumentPrimitive.UserIdInRoom, ActionArgumentPrimitive.PowerLevel)),
         SetPrivateRoomName(args = listOf(ActionArgumentOptional(ActionArgumentPrimitive.RoomName))),
+        ReportRoom(args = listOf(OptionalReason)),
     }
     enum class Space(
         override val aliases: kotlin.collections.List<String> = emptyList(),
@@ -312,6 +313,7 @@ sealed interface Action {
         AddPollVoteByIndex(args = listOf(ActionArgumentPrimitive.Index), aliases = listOf("vote")),
         RemovePollVoteByIndex(args = listOf(ActionArgumentPrimitive.Index), aliases = listOf("unvote")),
         PollEnd(args = listOf(ActionArgumentOptional(ActionArgumentPrimitive.Text)), aliases = listOf("endPoll")),
+        ReportMessage(args = listOf(ActionArgumentPrimitive.Reason)),
     }
     enum class User(
         override val aliases: kotlin.collections.List<String> = emptyList(),

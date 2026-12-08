@@ -208,11 +208,18 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.jetbrains.compose.resources.getString
 import shire.res.generated.resources.Res
 import shire.res.generated.resources.action_add_attachment
+import shire.res.generated.resources.action_leave
+import shire.res.generated.resources.action_leave_room_prompt
+import shire.res.generated.resources.action_leave_unnamed_room_prompt
 import shire.res.generated.resources.action_redact
 import shire.res.generated.resources.action_redact_event_by_sender_prompt
 import shire.res.generated.resources.action_redact_event_prompt
 import shire.res.generated.resources.action_redact_message_by_sender_prompt
 import shire.res.generated.resources.action_redact_message_prompt
+import shire.res.generated.resources.action_reject
+import shire.res.generated.resources.action_reject_room_invite_prompt
+import shire.res.generated.resources.action_report
+import shire.res.generated.resources.action_report_event_prompt
 import shire.res.generated.resources.command_copy_name_event_id
 import shire.res.generated.resources.command_copy_name_event_source
 import shire.res.generated.resources.command_copy_name_formatted_message_content
@@ -2986,6 +2993,28 @@ class ConversationViewModel(
                             it.toggle(eventId)
                         }
                         ActionResult.Success()
+                    }
+                    Action.Event.ReportMessage -> {
+                        eventId ?: return@run ActionResult.Inapplicable
+                        val reason = args.firstOrNull().orActionValidationError()
+                        val room = joinedRoom.value ?: return@run ActionResult.Failure("Room not ready")
+                        launchActionAsync(
+                            "reportMessage/$eventId",
+                            viewModelScope,
+                            Dispatchers.IO,
+                            "reportMessage/$eventId",
+                            notifyProcessing = true
+                        ) {
+                            context.withCriticalActionConfirmationSuspend(
+                                prompt = Res.string.action_report_event_prompt.toStringHolder(),
+                                confirmText = Res.string.action_report.toStringHolder(),
+                                scope = GlobalActionsScope,
+                                coroutineContext = Dispatchers.IO,
+                                actionName = "reportMessage/$eventId",
+                            ) {
+                                room.reportContent(eventId, reason, blockUserId = null).toActionResult(notifySuccess = true)
+                            }
+                        }
                     }
                 }
             }
