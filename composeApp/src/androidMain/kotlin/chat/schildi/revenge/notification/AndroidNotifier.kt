@@ -358,7 +358,7 @@ object AndroidNotifier {
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setWhen(minOf(data.timestamp, System.currentTimeMillis()))
-            .setOnlyAlertOnce(false)
+            .setOnlyAlertOnce(RevengePrefs.getSetting(ScPrefs.NOTIFICATION_ONLY_ALERT_ONCE))
             .setChannelId(channelId)
             .apply {
                 addExtras(

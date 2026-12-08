@@ -512,6 +512,8 @@
     <string name="pref_desktop_notifications_summary">Send desktop notifications for new messages from accounts that you have not muted.</string>
     <string name="pref_push_notifications_title">Push notifications</string>
     <string name="pref_push_notifications_summary">Receive notifications while the app is in background. Requires a supported push backend.</string>
+    <string name="pref_notification_only_alert_once_title">Only alert once</string>
+    <string name="pref_notification_only_alert_once_summary">Omit alert sounds for new messages if there is already an open notification for that chat</string>
     <string name="pref_close_to_tray_title">Close to tray</string>
     <string name="pref_close_to_tray_summary">Closing the last window keeps the application running and possible to re-open from the tray icon</string>
     <string name="pref_show_dev_infos_title">Show dev infos</string>

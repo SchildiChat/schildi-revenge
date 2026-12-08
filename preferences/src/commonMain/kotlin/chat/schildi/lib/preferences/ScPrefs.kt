@@ -102,6 +102,8 @@ import shire.res.generated.resources.pref_minimal_mode_summary
 import shire.res.generated.resources.pref_minimal_mode_title
 import shire.res.generated.resources.pref_notification_action_primary_title
 import shire.res.generated.resources.pref_notification_action_secondary_title
+import shire.res.generated.resources.pref_notification_only_alert_once_summary
+import shire.res.generated.resources.pref_notification_only_alert_once_title
 import shire.res.generated.resources.pref_prefer_dual_pane_inbox_summary
 import shire.res.generated.resources.pref_prefer_dual_pane_inbox_title
 import shire.res.generated.resources.pref_preferred_message_format_summary
@@ -277,6 +279,7 @@ object ScPrefs {
     // Notifications
     val DESKTOP_NOTIFICATIONS = ScBoolPref("DESKTOP_NOTIFICATIONS", true, Res.string.pref_desktop_notifications_title, Res.string.pref_desktop_notifications_summary, supportedOnPlatform = scPrefPlatformSupport.desktopNotifications)
     val PUSH_NOTIFICATIONS = ScBoolPref("PUSH_NOTIFICATIONS", true, Res.string.pref_push_notifications_title, Res.string.pref_push_notifications_summary, supportedOnPlatform = scPrefPlatformSupport.pushNotifications)
+    val NOTIFICATION_ONLY_ALERT_ONCE = ScBoolPref("NOTIFICATION_ONLY_ALERT_ONCE", false, Res.string.pref_notification_only_alert_once_title, Res.string.pref_notification_only_alert_once_summary, supportedOnPlatform = scPrefPlatformSupport.androidOnly)
     enum class NotificationAction {
         NONE,
         MARK_READ,
@@ -644,6 +647,7 @@ object ScPrefs {
             DESKTOP_NOTIFICATIONS,
             PUSH_NOTIFICATIONS,
             FORCE_FCM_DISTRIBUTOR,
+            NOTIFICATION_ONLY_ALERT_ONCE,
             PUSH_HISTORY,
             ScPrefCategory("NOTIFICATION_ACTIONS", Res.string.pref_category_notification_actions, null, listOf(
                 NOTIFICATION_ACTION_PRIMARY,
