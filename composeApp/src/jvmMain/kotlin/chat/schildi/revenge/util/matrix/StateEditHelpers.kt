@@ -4,7 +4,7 @@ import chat.schildi.revenge.actions.ActionResult
 import chat.schildi.revenge.actions.toActionResult
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.RoomId
-import io.element.android.libraries.matrix.api.room.JoinedRoom
+import io.element.android.libraries.matrix.api.room.BaseRoom
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -56,7 +56,7 @@ suspend fun MatrixClient.updateRoomAccountData(
     }
 }
 
-suspend fun JoinedRoom.updateRoomState(
+suspend fun BaseRoom.updateRoomState(
     eventType: String,
     stateKey: String,
     update: (JsonObject?) -> JsonObject?,

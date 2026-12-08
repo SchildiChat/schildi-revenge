@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.DeveloperBoard
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -26,7 +27,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.key.Key
@@ -68,6 +68,7 @@ import shire.res.generated.resources.Res
 import shire.res.generated.resources.action_context_account_hide
 import shire.res.generated.resources.action_context_account_select
 import shire.res.generated.resources.action_mute
+import shire.res.generated.resources.action_reorder_accounts
 import shire.res.generated.resources.dev_tools_title
 import shire.res.generated.resources.hint_sync_state_error
 import shire.res.generated.resources.hint_sync_state_idle
@@ -91,7 +92,12 @@ fun AccountSelectorRow(
         contentPadding = PaddingValues(horizontal = Dimens.windowPadding),
     ) {
         items(accounts) { account ->
-            AccountButton(viewModel, account, unreadCounts[account.sessionId])
+            AccountButton(
+                viewModel,
+                account,
+                unreadCounts[account.sessionId],
+                multiAccount = accounts.size > 1,
+            )
         }
     }
 }
@@ -101,6 +107,7 @@ fun AccountButton(
     viewModel: InboxViewModel,
     account: InboxAccount,
     unreadCounts: SpaceAggregationDataSource.SpaceUnreadCounts?,
+    multiAccount: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val outlineColor = animateColorAsState(
@@ -148,6 +155,13 @@ fun AccountButton(
                     keyboardShortcut = Key.M,
                     autoCloseMenu = false,
                 ),
+                ContextMenuActionEntry(
+                    Res.string.action_reorder_accounts.toStringHolder(),
+                    rememberVectorPainter(Icons.Default.SwapVert),
+                    Action.Navigation.NavigateAuto,
+                    persistentListOf(DestinationEnum.OrderAccounts.destName),
+                    keyboardShortcut = Key.R,
+                ).takeIf { multiAccount },
                 ContextMenuActionEntry(
                     Res.string.verification_status_not_verified.toStringHolder(),
                     painterResource(Res.drawable.verified_off_24px),

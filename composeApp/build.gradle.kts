@@ -89,6 +89,7 @@ kotlin {
             implementation(libs.beeper.messageformat.composer)
             implementation(libs.vanniktech.blurhash)
             implementation(libs.androidx.room3.runtime)
+            implementation(libs.reorderable)
 
             implementation(projects.preferences)
             implementation(projects.res)

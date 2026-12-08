@@ -194,7 +194,6 @@ import shire.res.generated.resources.pseudo_space_spaceless_groups
 import shire.res.generated.resources.pseudo_space_unread
 import shire.res.generated.resources.pref_pseudo_spaces_summary
 import shire.res.generated.resources.pref_pseudo_spaces_title
-import shire.res.generated.resources.pref_render_space_order_keys_title
 import shire.res.generated.resources.pref_floating_date_summary
 import shire.res.generated.resources.pref_floating_date_title
 import shire.res.generated.resources.pref_force_open_at_unread_summary
@@ -255,6 +254,9 @@ import shire.res.generated.resources.pref_view_membership_events_in_public_rooms
 import shire.res.generated.resources.pref_view_membership_events_in_public_rooms_title
 import shire.res.generated.resources.pseudo_space_joined_long
 import shire.res.generated.resources.push_history_title
+
+// TODO
+private const val PSEUDO_SPACE_DEFAULT_ORDER = ""
 
 object ScPrefs {
 
@@ -355,7 +357,6 @@ object ScPrefs {
 
     // Developer options
     val RENDER_AVATAR_STATES = ScBoolPref("RENDER_AVATAR_STATES", false, Res.string.pref_debug_avatar_render_states_title)
-    val RENDER_SPACE_ORDER_KEYS = ScBoolPref("RENDER_SPACE_ORDER_KEYS", false, Res.string.pref_render_space_order_keys_title)
     val SHOW_DEV_INFOS = ScBoolPref("SHOW_DEV_INFOS", false, Res.string.pref_show_dev_infos_title, Res.string.pref_show_dev_infos_summary)
     val DEV_QUICK_OPTIONS = ScBoolPref("DEV_QUICK_OPTIONS", false, Res.string.pref_dev_quick_options_title, Res.string.pref_dev_quick_options_summary)
     val FRAME_DROP_SPINNER = ScBoolPref("FRAME_DROP_SPINNER", false, Res.string.pref_framed_rop_spinner_title, Res.string.pref_framed_rop_spinner_summary)
@@ -459,6 +460,17 @@ object ScPrefs {
     val PSEUDO_SPACE_INVITES = ScBoolPref("PSEUDO_SPACE_INVITES", true, Res.string.pseudo_space_invites, null)
     val PSEUDO_SPACE_JOINED = ScBoolPref("PSEUDO_SPACE_JOINED", false, Res.string.pseudo_space_joined_long, null)
     val PSEUDO_SPACE_ACCOUNTS = ScBoolPref("PSEUDO_SPACE_ACCOUNTS", false, Res.string.pseudo_space_accounts_title, Res.string.pseudo_space_accounts_summary)
+    val PSEUDO_SPACE_ORDER_ALL_ROOMS = ScStringPref("PSEUDO_SPACE_ORDER_ALL_CHATS", PSEUDO_SPACE_DEFAULT_ORDER, Res.string.pref_space_all_rooms_title, null)
+    val PSEUDO_SPACE_ORDER_FAVORITES = ScStringPref("PSEUDO_SPACE_ORDER_FAVORITES", PSEUDO_SPACE_DEFAULT_ORDER, Res.string.pseudo_space_favorites, null)
+    val PSEUDO_SPACE_ORDER_DMS = ScStringPref("PSEUDO_SPACE_ORDER_DMS", PSEUDO_SPACE_DEFAULT_ORDER, Res.string.pseudo_space_dms, null)
+    val PSEUDO_SPACE_ORDER_GROUPS = ScStringPref("PSEUDO_SPACE_ORDER_GROUPS", PSEUDO_SPACE_DEFAULT_ORDER, Res.string.pseudo_space_groups, null)
+    val PSEUDO_SPACE_ORDER_SPACELESS_GROUPS = ScStringPref("PSEUDO_SPACE_ORDER_SPACELESS_GROUPS", PSEUDO_SPACE_DEFAULT_ORDER, Res.string.pseudo_space_spaceless_groups, null)
+    val PSEUDO_SPACE_ORDER_SPACELESS = ScStringPref("PSEUDO_SPACE_ORDER_SPACELESS", PSEUDO_SPACE_DEFAULT_ORDER, Res.string.pseudo_space_spaceless, null)
+    val PSEUDO_SPACE_ORDER_NOTIFICATIONS = ScStringPref("PSEUDO_SPACE_ORDER_NOTIFICATIONS", PSEUDO_SPACE_DEFAULT_ORDER, Res.string.pseudo_space_notifications, null)
+    val PSEUDO_SPACE_ORDER_UNREAD = ScStringPref("PSEUDO_SPACE_ORDER_UNREAD", PSEUDO_SPACE_DEFAULT_ORDER, Res.string.pseudo_space_unread, null)
+    val PSEUDO_SPACE_ORDER_INVITES = ScStringPref("PSEUDO_SPACE_ORDER_INVITES", PSEUDO_SPACE_DEFAULT_ORDER, Res.string.pseudo_space_invites, null)
+    val PSEUDO_SPACE_ORDER_JOINED = ScStringPref("PSEUDO_SPACE_ORDER_JOINED", PSEUDO_SPACE_DEFAULT_ORDER, Res.string.pseudo_space_joined_long, null)
+    val PSEUDO_SPACE_ORDER_ACCOUNTS = ScStringPref("PSEUDO_SPACE_ORDER_ACCOUNTS", PSEUDO_SPACE_DEFAULT_ORDER, Res.string.pseudo_space_accounts_title, Res.string.pseudo_space_accounts_summary)
     val PSEUDO_SPACE_HIDE_EMPTY_UNREAD = ScBoolPref("PSEUDO_SPACE_HIDE_EMPTY_UNREAD", true, Res.string.pseudo_space_hide_empty_unread, null, dependencies = listOf(
         ScPrefFulfilledForAnyDependency(listOf(PSEUDO_SPACE_NOTIFICATIONS.toDependency(), PSEUDO_SPACE_UNREAD.toDependency(), PSEUDO_SPACE_INVITES.toDependency()))
     ))
@@ -626,7 +638,6 @@ object ScPrefs {
             ERROR_SEND_ON_UNVERIFIED_DEVICE,
             ALWAYS_SHOW_SDK_UNREAD_LINE,
             FORCE_OPEN_AT_UNREAD,
-            RENDER_SPACE_ORDER_KEYS,
             RENDER_AVATAR_STATES,
             FRAME_DROP_SPINNER,
             LONGPRESS_CLOSE_TO_UNREAD,
@@ -794,6 +805,20 @@ object ScPrefs {
         devPrefs,
     ))
 
+    val storeOnlyPrefs = persistentListOf(
+        PSEUDO_SPACE_ORDER_ALL_ROOMS,
+        PSEUDO_SPACE_ORDER_FAVORITES,
+        PSEUDO_SPACE_ORDER_DMS,
+        PSEUDO_SPACE_ORDER_GROUPS,
+        PSEUDO_SPACE_ORDER_SPACELESS_GROUPS,
+        PSEUDO_SPACE_ORDER_SPACELESS,
+        PSEUDO_SPACE_ORDER_NOTIFICATIONS,
+        PSEUDO_SPACE_ORDER_UNREAD,
+        PSEUDO_SPACE_ORDER_INVITES,
+        PSEUDO_SPACE_ORDER_JOINED,
+        PSEUDO_SPACE_ORDER_ACCOUNTS,
+    )
+
     // filteredBy is suspend to allow filters with suspend functions, but we don't actually have that here
     val rootPrefs = runBlocking {
         rootPrefsAllPlatforms.filteredBy(
@@ -804,7 +829,7 @@ object ScPrefs {
         )
     }
 
-    val validSettingKeys = rootPrefs.prefs.collectScPrefs().map { it.sKey }.toSet()
+    val validSettingKeys = (rootPrefs.prefs.collectScPrefs() + storeOnlyPrefs).map { it.sKey }.toSet()
     val validCategoryKeys = buildList {
         rootPrefs.forEachPreferenceOrContainer {
             (it as? ScPrefContainer)?.sKey?.let { key ->

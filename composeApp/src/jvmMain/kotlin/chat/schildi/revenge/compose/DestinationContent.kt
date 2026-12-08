@@ -15,6 +15,7 @@ import chat.schildi.revenge.compose.components.prefWidthModifiers
 import chat.schildi.revenge.compose.destination.AboutScreen
 import chat.schildi.revenge.compose.destination.devtools.AccountDevToolsScreen
 import chat.schildi.revenge.compose.destination.AccountManagementScreen
+import chat.schildi.revenge.compose.destination.order.OrderAccountsScreen
 import chat.schildi.revenge.compose.destination.DiagnosticsScreen
 import chat.schildi.revenge.compose.destination.PushHistoryScreen
 import chat.schildi.revenge.compose.destination.SessionSelectorScreen
@@ -29,6 +30,8 @@ import chat.schildi.revenge.compose.destination.conversation.userlist.MessageRea
 import chat.schildi.revenge.compose.destination.conversation.userlist.MessageReadReceiptsScreen
 import chat.schildi.revenge.compose.destination.conversation.userlist.RoomMembersScreen
 import chat.schildi.revenge.compose.destination.inbox.InboxScreen
+import chat.schildi.revenge.compose.destination.order.OrderSpaceChildrenScreen
+import chat.schildi.revenge.compose.destination.order.OrderTopLevelSpacesScreen
 import chat.schildi.revenge.compose.destination.settings.SettingsScreen
 import chat.schildi.revenge.compose.destination.space.SpaceDiscoveryScreen
 import chat.schildi.revenge.compose.destination.split.ConversationDetailsMultiPaneScreen
@@ -65,6 +68,9 @@ fun DestinationContent(
                 is Destination.MessageReadReceipts -> MessageReadReceiptsScreen(destination, baseModifier, contentModifier)
                 is Destination.UserDetails -> UserDetailsScreen(destination, baseModifier, contentModifier)
                 is Destination.SpaceDiscovery -> SpaceDiscoveryScreen(destination, baseModifier, contentModifier)
+                is Destination.OrderAccounts -> OrderAccountsScreen(destination, baseModifier, contentModifier)
+                is Destination.OrderTopLevelSpaces -> OrderTopLevelSpacesScreen(destination, baseModifier, contentModifier)
+                is Destination.OrderSpaceChildren -> OrderSpaceChildrenScreen(destination, baseModifier, contentModifier)
                 is Destination.AccountDevTools -> AccountDevToolsScreen(destination, baseModifier, contentModifier)
                 is Destination.RoomDevTools -> RoomDevToolsScreen(destination, baseModifier, contentModifier)
                 is Destination.PushHistory -> PushHistoryScreen(destination, baseModifier, contentModifier)
@@ -135,6 +141,9 @@ private fun DestinationEnum.measureInfo(): DestinationMeasure = when (this) {
     DestinationEnum.Diagnostics,
     DestinationEnum.VerificationRequest,
     DestinationEnum.SessionSelector,
+    DestinationEnum.OrderAccounts,
+    DestinationEnum.OrderTopLevelSpaces,
+    DestinationEnum.OrderSpaceChildren,
     DestinationEnum.PushHistory,
     DestinationEnum.About -> DestinationMeasure.from(ScPrefs.MAX_WIDTH_SETTINGS, ScPrefs.LAYOUT_WEIGHT_SETTINGS)
     DestinationEnum.Settings -> DestinationEnum.SettingsRoot.measureInfo() + DestinationEnum.SplitSettingsDetailsPlaceholder.measureInfo()

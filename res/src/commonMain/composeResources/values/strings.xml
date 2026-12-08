@@ -197,6 +197,10 @@
     <string name="action_close_unread">Close unread</string>
     <string name="action_space_discovery">Discover space</string>
     <string name="action_space_discovery_as">Discover space as %1$s</string>
+    <string name="action_reorder_space">Reorder space</string>
+    <string name="action_reorder_space_children">Reorder space children</string>
+    <string name="action_reorder_spaces">Reorder spaces</string>
+    <string name="action_reorder_accounts">Reorder accounts</string>
     <string name="action_open_at_recent_messages">Open at recent messages</string>
     <string name="action_report_room_prompt">Report room %1$s?</string>
     <string name="action_report_event_prompt">Report message?</string>
@@ -282,6 +286,7 @@
     <string name="hint_sending">Sending</string>
     <string name="hint_send_error">Send error</string>
     <string name="hint_app_icon">App icon</string>
+    <string name="hint_drag_to_reorder">Drag to reorder</string>
     <string name="hint_public_room">Public room</string>
     <string name="hint_private_room">Private room</string>
     <string name="hint_direct_chat">Direct chat</string>
@@ -331,6 +336,9 @@
     <string name="hint_blocked">Blocked</string>
     <string name="hint_federation">Federation</string>
     <string name="hint_unfederated">Unfederated</string>
+    <string name="hint_reordering_space">You're reordering space children of "%1$s"</string>
+    <string name="hint_reordering_space_as">You're reordering space children of "%1$s" as %2$s</string>
+    <string name="hint_pseudo_space">Built-in pseudo-space</string>
 
     <string name="reply_failed_to_load">Failed to load replied-to message</string>
 
@@ -511,7 +519,6 @@
     <string name="pref_category_theme_light">Light theme</string>
     <string name="pref_category_theme_dark">Dark theme</string>
     <string name="pref_debug_avatar_render_states_title">Render avatar states</string>
-    <string name="pref_render_space_order_keys_title">Render space order keys</string>
     <string name="pref_theme_follow_system_title">Follow system theme</string>
     <string name="pref_theme_follow_system_summary">Choose dark or light theme based on system settings</string>
     <string name="pref_dark_theme_title">Dark theme</string>
@@ -736,6 +743,7 @@
 
     <string name="toast_key_config_reload_success">Key bindings reloaded</string>
     <string name="toast_key_config_reload_error">Failed parsing key bindings config: %1$s</string>
+    <string name="toast_space_order_save_error">Could not save space order: %1$s</string>
     <string name="toast_attachment_download_success">Attachment downloaded</string>
     <string name="toast_attachment_download_path_success">Attachment downloaded to %1$s</string>
     <string name="toast_restart_required">Restart required</string>
@@ -796,6 +804,8 @@
     <string name="empty_screen_placeholder_threads">No known threads</string>
     <string name="empty_screen_placeholder_message_reactions">No message reactions</string>
     <string name="empty_screen_placeholder_message_read_receipts">No message read receipts</string>
+    <string name="empty_screen_placeholder_accounts">No accounts</string>
+    <string name="empty_screen_placeholder_spaces">No spaces</string>
     <string name="empty_screen_placeholder_unexpected">This screen is unexpectedly empty</string>
 
     <plurals name="n_threaded_replies">

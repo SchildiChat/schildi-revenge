@@ -182,6 +182,15 @@ private inline fun String.toDestinationOrNull(
         }
         DestinationEnum.Diagnostics -> Destination.Diagnostics
         DestinationEnum.About -> Destination.About
+        DestinationEnum.OrderAccounts -> Destination.OrderAccounts
+        DestinationEnum.OrderTopLevelSpaces -> Destination.OrderTopLevelSpaces
+        DestinationEnum.OrderSpaceChildren -> {
+            tryOrNull {
+                val sessionId = args.getOrNull(0)?.let(::SessionId) ?: context!!.ensureSessionId()
+                val roomId = args.getOrNull(1)?.let { resolveRoomId(sessionId, it) } ?: context!!.ensureRoomId()
+                Destination.OrderSpaceChildren(sessionId, roomId)
+            }
+        }
         DestinationEnum.VerificationRequest -> {
             tryOrNull {
                 val sessionId = args.getOrNull(0)?.let(::SessionId) ?: context!!.ensureSessionId()

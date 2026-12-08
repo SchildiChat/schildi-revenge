@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MeetingRoom
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.TravelExplore
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.Icon
@@ -113,6 +114,8 @@ import shire.res.generated.resources.action_catch_space_orphans
 import shire.res.generated.resources.action_configure_catch_all_space
 import shire.res.generated.resources.action_leave
 import shire.res.generated.resources.action_navigate_debug_timeline
+import shire.res.generated.resources.action_reorder_space
+import shire.res.generated.resources.action_reorder_space_children
 import shire.res.generated.resources.action_space_discovery
 import shire.res.generated.resources.action_space_discovery_as
 import shire.res.generated.resources.pref_space_all_rooms_title
@@ -176,6 +179,7 @@ private fun ColumnScope.SpaceSelector(
     val selectedTab = selectedSpaceIndex + 1
 
     val expandSpaceChildren = childSelections.isNotEmpty()
+    val reorderParentAction = reorderParentSpaceAction(defaultSpace)
 
     val allowAllRooms = defaultSpace != null || ScPrefs.PSEUDO_SPACE_ALL_ROOMS.value()
 
@@ -222,6 +226,7 @@ private fun ColumnScope.SpaceSelector(
                     false,
                     compactTabs,
                     getSpaceActionProvider,
+                    reorderParentAction,
                 ) {
                     if (selectedTab != 0) {
                         selectSpace(null, parentSelection)
@@ -245,6 +250,7 @@ private fun ColumnScope.SpaceSelector(
                     renderExpandableIndicatorInTabs && space.spaces.isNotEmpty(),
                     compactTabs,
                     getSpaceActionProvider,
+                    reorderParentAction,
                 ) {
                     if (selectedSpaceIndex == index) {
                         if (expandSpaceChildren) {
@@ -448,6 +454,7 @@ private fun SpaceTab(
     expandable: Boolean,
     compact: Boolean,
     getSpaceActionProvider: (SpaceListDataSource.SpaceHierarchyItem) -> KeyboardActionProvider<*>,
+    reorderParentAction: ContextMenuActionEntry?,
     onClick: () -> Unit
 ) {
     CompositionLocalProvider(
@@ -465,7 +472,7 @@ private fun SpaceTab(
             expandable = expandable,
             compact = compact,
             onClick = onClick,
-            contextMenu = space.spaceContextMenu(),
+            contextMenu = space.spaceContextMenu(reorderParentAction),
         ) {
             SpaceUnreadCountBox(
                 space.unreadCounts,
@@ -562,17 +569,6 @@ private fun ShowAllTab(
 }
 
 @Composable
-private fun SortOrderOverlay(order: SpaceOrder?, modifier: Modifier = Modifier) {
-    val orderKey = order?.order ?: return
-    Text(
-        orderKey,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        style = MaterialTheme.typography.labelSmall,
-        modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainerLowest),
-    )
-}
-
-@Composable
 fun SpaceUnreadCountBox(
     unreadCounts: SpaceAggregationDataSource.SpaceUnreadCounts?,
     offset: Dp,
@@ -580,14 +576,9 @@ fun SpaceUnreadCountBox(
     content: @Composable () -> Unit
 ) {
     Box {
-        val debugSortOrder = order != null && ScPrefs.RENDER_SPACE_ORDER_KEYS.value()
-
         val mode = ScPrefs.SPACE_UNREAD_COUNTS.value()
         if (unreadCounts == null || mode == ScPrefs.SpaceUnreadCountMode.HIDE) {
             content()
-            if (debugSortOrder) {
-                SortOrderOverlay(order, Modifier.align(Alignment.BottomStart))
-            }
             return
         }
 
@@ -616,9 +607,6 @@ fun SpaceUnreadCountBox(
             else -> {
                 // No badge to show
                 content()
-                if (debugSortOrder) {
-                    SortOrderOverlay(order, Modifier.align(Alignment.BottomStart))
-                }
                 return
             }
         }
@@ -656,10 +644,6 @@ fun SpaceUnreadCountBox(
                 .width(offset)
                 .offset(-offset, -offset)
                 .align(Alignment.TopStart))
-
-        if (debugSortOrder) {
-            SortOrderOverlay(order, Modifier.align(Alignment.BottomStart))
-        }
     }
 }
 
@@ -668,7 +652,35 @@ private fun spaceTabIconShape(compact: Boolean) = Dimens.Inbox.spaceShape
 private fun spaceTabUnreadBadgeOffset(compact: Boolean) = 6.dp
 
 @Composable
-fun SpaceListDataSource.AbstractSpaceHierarchyItem.spaceContextMenu(): ImmutableList<ContextMenuEntry> {
+private fun reorderParentSpaceAction(parent: SpaceListDataSource.AbstractSpaceHierarchyItem?): ContextMenuActionEntry? {
+    val args = when (parent) {
+        is SpaceListDataSource.PseudoSpaceItem,
+        null -> persistentListOf(DestinationEnum.OrderTopLevelSpaces.destName)
+        is SpaceListDataSource.SpaceHierarchyItem -> {
+            val target = parent.spaceReorderTarget() ?: return null
+            if (parent.spaces.size < 2) {
+                return null
+            }
+            persistentListOf(DestinationEnum.OrderSpaceChildren.destName, target.sessionId.value, target.roomId.value)
+        }
+    }
+    return ContextMenuActionEntry(
+        Res.string.action_reorder_space.toStringHolder(),
+        rememberVectorPainter(Icons.Default.SwapVert),
+        Action.Navigation.NavigateAuto,
+        actionArgs = args,
+        keyboardShortcut = Key.O,
+    )
+}
+
+// For merged spaces, use first account that has permission, if exists
+private fun SpaceListDataSource.SpaceHierarchyItem.spaceReorderTarget() =
+    (sequenceOf(room) + mergedRooms).firstOrNull { it.summary.info.canUserManageSpaces }?.key
+
+@Composable
+private fun SpaceListDataSource.AbstractSpaceHierarchyItem.spaceContextMenu(
+    reorderParentAction: ContextMenuActionEntry?,
+): ImmutableList<ContextMenuEntry> {
     val showDebugOptions = ScPrefs.DEV_QUICK_OPTIONS.value()
     return when (this) {
         is SpaceListDataSource.SpaceHierarchyItem -> {
@@ -708,7 +720,22 @@ fun SpaceListDataSource.AbstractSpaceHierarchyItem.spaceContextMenu(): Immutable
                     )
                 }
             }
+            val manageChildrenTarget = if (spaces.size > 1) spaceReorderTarget() else null
             val baseEntries = listOfNotNull(
+                reorderParentAction,
+                manageChildrenTarget?.let {
+                    ContextMenuActionEntry(
+                        Res.string.action_reorder_space_children.toStringHolder(),
+                        rememberVectorPainter(Icons.Default.SwapVert),
+                        Action.Navigation.NavigateAuto,
+                        actionArgs = persistentListOf(
+                            DestinationEnum.OrderSpaceChildren.destName,
+                            manageChildrenTarget.sessionId.value,
+                            manageChildrenTarget.roomId.value
+                        ),
+                        keyboardShortcut = Key.R,
+                    )
+                },
                 ContextMenuActionEntry(
                     Res.string.action_navigate_debug_timeline.toStringHolder(),
                     rememberVectorPainter(Icons.Default.Navigation),
@@ -718,7 +745,7 @@ fun SpaceListDataSource.AbstractSpaceHierarchyItem.spaceContextMenu(): Immutable
                         room.sessionId.value,
                         room.summary.roomId.value
                     ),
-                    keyboardShortcut = Key.O,
+                    keyboardShortcut = Key.T,
                 ).takeIf { showDebugOptions },
                 ContextMenuActionEntry(
                     Res.string.action_catch_space_orphans.toStringHolder(),
@@ -810,6 +837,6 @@ fun SpaceListDataSource.AbstractSpaceHierarchyItem.spaceContextMenu(): Immutable
             )
             (discoverEntries + baseEntries).toImmutableList()
         }
-        else -> persistentListOf()
+        else -> listOfNotNull(reorderParentAction).toImmutableList()
     }
 }

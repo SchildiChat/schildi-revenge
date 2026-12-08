@@ -37,6 +37,7 @@ import chat.schildi.lib.preferences.ScPrefCollection
 import chat.schildi.lib.preferences.ScPrefContainer
 import chat.schildi.lib.preferences.ScPrefScreen
 import chat.schildi.lib.preferences.ScStringListPref
+import chat.schildi.lib.preferences.ScStringPref
 import chat.schildi.lib.preferences.ScViewOnlyPref
 import chat.schildi.revenge.preferences.value
 import chat.schildi.revenge.Destination
@@ -141,6 +142,7 @@ fun <T>ScPref<T>.AutoRendered() {
         is ScBoolPref -> Rendered()
         is ScFloatPref -> Rendered()
         is ScIntPref -> Rendered()
+        is ScStringPref -> TODO()
         is ScStringListPref -> Rendered()
     }
 }

@@ -71,7 +71,7 @@ class DefaultScPreferencesStore() : ScRevengePreferencesStore {
         }
     }
 
-    private suspend fun <T>clearSetting(scPref: ScPref<T>) {
+    override suspend fun <T>clearSetting(scPref: ScPref<T>) {
         val key = scPref.key ?: return
         store.edit { prefs ->
             prefs.minusAssign(key)

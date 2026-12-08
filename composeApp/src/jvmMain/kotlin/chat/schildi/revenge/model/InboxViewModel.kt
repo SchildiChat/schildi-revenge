@@ -312,7 +312,6 @@ class InboxViewModel(
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Lazily, null)
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     val accounts = combinedSessions.flatMerge(
         map = {
             combine(
@@ -854,7 +853,12 @@ class InboxViewModel(
                 roomId = space.room.summary.roomId,
                 isInvite = space.room.summary.isInvite(),
             ),
-            SpaceActionProvider(space, UiState::currentClientFor)
+            SpaceActionProvider(
+                sessionId = space.room.sessionId,
+                roomId = space.room.key.roomId,
+                order = space.order,
+                peekClient = { UiState.currentClientFor(space.room.sessionId) },
+            )
         )
     )
 

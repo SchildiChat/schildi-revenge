@@ -26,6 +26,9 @@ enum class DestinationEnum(
     About("About", listOf("about")),
     VerificationRequest("VerificationRequest"),
     SessionSelector("SessionSelector"),
+    OrderAccounts("OrderAccounts", listOf("orderAccounts")),
+    OrderTopLevelSpaces("OrderTopLevelSpaces", listOf("orderTopLevelSpaces")),
+    OrderSpaceChildren("OrderSpaceChildren", listOf("orderSpaceChildren")),
     AccountDevTools("AccountDevTools", listOf("accountDevTools")),
     RoomDevTools("RoomDevTools", listOf("roomDevTools")),
     PushHistory("PushHistory", listOf("pushHistory")),
@@ -59,6 +62,9 @@ val SUGGESTED_DESTINATION_STRINGS = listOf(
     DestinationEnum.InboxConversationSplit.aliases[0],
     DestinationEnum.ConversationDetailsSplit.aliases[0],
     DestinationEnum.RoomDetails.aliases[0],
+    DestinationEnum.OrderAccounts.aliases[0],
+    DestinationEnum.OrderTopLevelSpaces.aliases[0],
+    DestinationEnum.OrderSpaceChildren.aliases[0],
 )
 
 val ALLOWED_DESTINATION_STRINGS = listOf(
@@ -77,6 +83,9 @@ val ALLOWED_DESTINATION_STRINGS = listOf(
     DestinationEnum.MessageReactions.allDestinationNames(),
     DestinationEnum.MessageReadReceipts.allDestinationNames(),
     DestinationEnum.SpaceDiscovery.allDestinationNames(),
+    DestinationEnum.OrderAccounts.allDestinationNames(),
+    DestinationEnum.OrderTopLevelSpaces.allDestinationNames(),
+    DestinationEnum.OrderSpaceChildren.allDestinationNames(),
     DestinationEnum.AccountDevTools.allDestinationNames(),
     DestinationEnum.RoomDevTools.allDestinationNames(),
     DestinationEnum.PushHistory.allDestinationNames(),
@@ -86,8 +95,8 @@ val ALLOWED_DESTINATION_STRINGS = listOf(
     DestinationEnum.SpaceDiscoveryDetailsSplit.allDestinationNames(),
 ).flatten()
 
-fun String.destinationRequiresSessionId() = this in listOf("chat", "conversation", "room", "roomDetails", "members", "threads", "reactions", "chatDetails", "conversationDetails", "accountDevTools", "roomDevTools", "pushHistory", "spaceDiscovery", "spaceDetails", "verificationRequest")
-fun String.destinationRequiresResolvableRoom() = this in listOf("chat", "conversation", "room", "roomDetails", "members", "threads", "reactions", "chatDetails", "conversationDetails", "roomDevTools", "spaceDiscovery", "spaceDetails")
+fun String.destinationRequiresSessionId() = this in listOf("chat", "conversation", "room", "roomDetails", "members", "threads", "reactions", "chatDetails", "conversationDetails", "accountDevTools", "roomDevTools", "pushHistory", "spaceDiscovery", "spaceDetails", "verificationRequest", "orderSpaceChildren")
+fun String.destinationRequiresResolvableRoom() = this in listOf("chat", "conversation", "room", "roomDetails", "members", "threads", "reactions", "chatDetails", "conversationDetails", "roomDevTools", "spaceDiscovery", "spaceDetails", "orderSpaceChildren")
 fun String.destinationRequiresEventId() = this in listOf("reactions")
 
 data object NavigationDestinationSessionId : ActionArgumentContextBased {

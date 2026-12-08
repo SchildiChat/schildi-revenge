@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.Tag
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.vector.ImageVector
+import chat.schildi.lib.preferences.ScPref
 import chat.schildi.matrixsdk.ROOM_ACCOUNT_DATA_SPACE_ORDER
 import chat.schildi.matrixsdk.SpaceOrderSerializer
 import chat.schildi.revenge.preferences.RevengePrefs
@@ -42,10 +43,8 @@ import io.element.android.libraries.matrix.api.room.MatrixSpaceChildInfo
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.collections.immutable.toPersistentHashMap
@@ -117,6 +116,12 @@ sealed interface SpaceOrder {
         val parentSpaceId: RoomId,
         override val canEdit: Boolean,
     ) : SpaceOrder
+    data class ScPrefs(
+        override val order: String?,
+        val pref: ScPref<String>,
+    ) : SpaceOrder {
+        override val canEdit = true
+    }
 }
 
 val RevengeSpaceListDataSource = SpaceListDataSource()
@@ -212,66 +217,75 @@ class SpaceListDataSource(
         pseudoSpaces.add(
             JoinedPseudoSpaceItem(
                 StringResourceHolder(Res.string.pseudo_space_joined),
-                pseudoSpaceSettings.joined,
+                pseudoSpaceSettings.joined.order,
+                pseudoSpaceSettings.joined.enabled,
             )
         )
         pseudoSpaces.add(
             FavoritesPseudoSpaceItem(
                 StringResourceHolder(Res.string.pseudo_space_favorites),
-                pseudoSpaceSettings.favorites
+                pseudoSpaceSettings.favorites.order,
+                pseudoSpaceSettings.favorites.enabled,
             )
         )
         pseudoSpaces.add(
             DmsPseudoSpaceItem(
                 StringResourceHolder(Res.string.pseudo_space_dms),
-                pseudoSpaceSettings.dms
+                pseudoSpaceSettings.dms.order,
+                pseudoSpaceSettings.dms.enabled,
             )
         )
         pseudoSpaces.add(
             GroupsPseudoSpaceItem(
                 StringResourceHolder(Res.string.pseudo_space_groups),
-                pseudoSpaceSettings.groups,
+                pseudoSpaceSettings.groups.order,
+                pseudoSpaceSettings.groups.enabled,
             )
         )
         val spacedRooms = spaceSummaries.flatMap { it.summary.info.spaceChildren.map { it.roomId } }.toImmutableSet()
         pseudoSpaces.add(
             SpacelessGroupsPseudoSpaceItem(
                 StringResourceHolder(Res.string.pseudo_space_spaceless_groups_short),
-                pseudoSpaceSettings.spacelessGroups,
+                pseudoSpaceSettings.spacelessGroups.order,
+                pseudoSpaceSettings.spacelessGroups.enabled,
                 spacedRooms,
             )
         )
         pseudoSpaces.add(
             SpacelessPseudoSpaceItem(
                 StringResourceHolder(Res.string.pseudo_space_spaceless_short),
-                pseudoSpaceSettings.spaceless,
+                pseudoSpaceSettings.spaceless.order,
+                pseudoSpaceSettings.spaceless.enabled,
                 spacedRooms,
-                pseudoSpaceSettings.spacelessGroups
+                pseudoSpaceSettings.spacelessGroups.enabled,
             )
         )
         pseudoSpaces.add(
             NotificationsPseudoSpaceItem(
                 StringResourceHolder(
-                    if (pseudoSpaceSettings.unread)
+                    if (pseudoSpaceSettings.unread.enabled)
                         Res.string.pseudo_space_notifications_short
                     else
                         Res.string.pseudo_space_unread
                 ),
-                pseudoSpaceSettings.notifications,
+                pseudoSpaceSettings.notifications.order,
+                pseudoSpaceSettings.notifications.enabled,
                 pseudoSpaceSettings.clientUnreadCounts
             )
         )
         pseudoSpaces.add(
             UnreadPseudoSpaceItem(
                 StringResourceHolder(Res.string.pseudo_space_unread),
-                pseudoSpaceSettings.unread,
+                pseudoSpaceSettings.unread.order,
+                pseudoSpaceSettings.unread.enabled,
                 pseudoSpaceSettings.clientUnreadCounts
             )
         )
         pseudoSpaces.add(
             InvitePseudoSpaceItem(
                 StringResourceHolder(Res.string.pseudo_space_invites),
-                pseudoSpaceSettings.invites,
+                pseudoSpaceSettings.invites.order,
+                pseudoSpaceSettings.invites.enabled,
             )
         )
         pseudoSpaces.addAll(
@@ -279,12 +293,13 @@ class SpaceListDataSource(
                 SessionIdPseudoSpaceItem(
                     sessionId = it.userId,
                     avatarUrl = it.avatarUrl,
-                    enabled = pseudoSpaceSettings.accounts,
+                    order = pseudoSpaceSettings.accounts.order,
+                    enabled = pseudoSpaceSettings.accounts.enabled,
                     name = HardcodedStringHolder(it.displayName ?: it.userId.value),
                 )
             }
         )
-        return pseudoSpaces + buildSpaceHierarchy(spaceSummaries, spaceComparator, spacedRooms)
+        return (pseudoSpaces + buildSpaceHierarchy(spaceSummaries, spaceComparator, spacedRooms)).sortedWith(spaceComparator)
     }
 
     // Force rebuilding a space filter. Only a workaround until we can do proper listener to m.space.child state events...
@@ -403,6 +418,7 @@ class SpaceListDataSource(
         val sessionIds: ImmutableList<SessionId>?
         val name: ComposableStringHolder
         val selectionId: String
+        val order: SpaceOrder
         val spaces: ImmutableList<SpaceHierarchyItem>
         val unreadCounts: SpaceAggregationDataSource.SpaceUnreadCounts?
         val enabled: Boolean
@@ -420,14 +436,13 @@ class SpaceListDataSource(
     @Immutable
     data class SpaceHierarchyItem(
         val room: ScopedRoomSummary,
-        val order: SpaceOrder,
+        override val order: SpaceOrder,
         override val spaces: ImmutableList<SpaceHierarchyItem>,
         val directChildren: ImmutableSet<ScopedRoomKey>,
         val flattenedRooms: ImmutableSet<ScopedRoomKey>,
         val orphanCatcher: SpaceOrphanCatcher?,
         override val unreadCounts: SpaceAggregationDataSource.SpaceUnreadCounts? = null,
         val mergedRooms: ImmutableList<ScopedRoomSummary> = persistentListOf(),
-        val mergedOrders: ImmutableMap<SessionId, SpaceOrder> = persistentMapOf(),
     ) : AbstractSpaceHierarchyItem {
         override val name = room.summary.info.name?.toStringHolder() ?: StringResourceHolder(Res.string.nameless_space_fallback_title)
         override val selectionId = "$REAL_SPACE_ID_PREFIX{${sessionIds.sortedBy(SessionId::value).joinToString(separator = ";")}}:${room.summary.roomId.value}"
@@ -435,8 +450,6 @@ class SpaceListDataSource(
 
         override val sessionIds: ImmutableList<SessionId>
             get() = persistentListOf(room.sessionId, *mergedRooms.map { it.sessionId }.toTypedArray())
-
-        fun orderFor(sessionId: SessionId) = if (sessionId in mergedOrders) mergedOrders[sessionId] else order
 
         override fun enrich(
             getUnreadCounts: (AbstractSpaceHierarchyItem) -> SpaceAggregationDataSource.SpaceUnreadCounts?
@@ -469,11 +482,13 @@ class SpaceListDataSource(
         override val sessionIds: ImmutableList<SessionId>? = null
         override val selectionId = "$PSEUDO_SPACE_ID_PREFIX$id"
         override val spaces = persistentListOf<SpaceHierarchyItem>()
+        abstract override val order: SpaceOrder.ScPrefs
     }
 
     @Immutable
     data class FavoritesPseudoSpaceItem(
         override val name: StringResourceHolder,
+        override val order: SpaceOrder.ScPrefs,
         override val enabled: Boolean,
         override val unreadCounts: SpaceAggregationDataSource.SpaceUnreadCounts? = null,
     ) : PseudoSpaceItem(
@@ -493,6 +508,7 @@ class SpaceListDataSource(
     @Immutable
     data class DmsPseudoSpaceItem(
         override val name: StringResourceHolder,
+        override val order: SpaceOrder.ScPrefs,
         override val enabled: Boolean,
         override val unreadCounts: SpaceAggregationDataSource.SpaceUnreadCounts? = null,
     ) : PseudoSpaceItem(
@@ -512,6 +528,7 @@ class SpaceListDataSource(
     @Immutable
     data class GroupsPseudoSpaceItem(
         override val name: StringResourceHolder,
+        override val order: SpaceOrder.ScPrefs,
         override val enabled: Boolean,
         override val unreadCounts: SpaceAggregationDataSource.SpaceUnreadCounts? = null,
     ) : PseudoSpaceItem(
@@ -531,6 +548,7 @@ class SpaceListDataSource(
     @Immutable
     data class SpacelessGroupsPseudoSpaceItem(
         override val name: StringResourceHolder,
+        override val order: SpaceOrder.ScPrefs,
         override val enabled: Boolean,
         val excludedRooms: ImmutableSet<String>,
         override val unreadCounts: SpaceAggregationDataSource.SpaceUnreadCounts? = null,
@@ -551,6 +569,7 @@ class SpaceListDataSource(
     @Immutable
     data class SpacelessPseudoSpaceItem(
         override val name: StringResourceHolder,
+        override val order: SpaceOrder.ScPrefs,
         override val enabled: Boolean,
         val excludedRooms: ImmutableSet<String>,
         val conflictsWithSpacelessGroups: Boolean,
@@ -572,6 +591,7 @@ class SpaceListDataSource(
     @Immutable
     data class NotificationsPseudoSpaceItem(
         override val name: StringResourceHolder,
+        override val order: SpaceOrder.ScPrefs,
         override val enabled: Boolean,
         val clientUnreadCounts: Boolean,
         override val unreadCounts: SpaceAggregationDataSource.SpaceUnreadCounts? = null,
@@ -607,6 +627,7 @@ class SpaceListDataSource(
     @Immutable
     data class UnreadPseudoSpaceItem(
         override val name: StringResourceHolder,
+        override val order: SpaceOrder.ScPrefs,
         override val enabled: Boolean,
         val clientUnreadCounts: Boolean,
         override val unreadCounts: SpaceAggregationDataSource.SpaceUnreadCounts? = null,
@@ -634,6 +655,7 @@ class SpaceListDataSource(
     @Immutable
     data class InvitePseudoSpaceItem(
         override val name: StringResourceHolder,
+        override val order: SpaceOrder.ScPrefs,
         override val enabled: Boolean,
         override val unreadCounts: SpaceAggregationDataSource.SpaceUnreadCounts? = null,
     ) : PseudoSpaceItem(
@@ -655,6 +677,7 @@ class SpaceListDataSource(
     @Immutable
     data class JoinedPseudoSpaceItem(
         override val name: StringResourceHolder,
+        override val order: SpaceOrder.ScPrefs,
         override val enabled: Boolean,
         override val unreadCounts: SpaceAggregationDataSource.SpaceUnreadCounts? = null,
     ) : PseudoSpaceItem(
@@ -677,6 +700,7 @@ class SpaceListDataSource(
         val avatarUrl: String?,
         override val enabled: Boolean,
         override val name: ComposableStringHolder,
+        override val order: SpaceOrder.ScPrefs,
         override val unreadCounts: SpaceAggregationDataSource.SpaceUnreadCounts? = null,
     ) : PseudoSpaceItem(
         idFor(sessionId),
@@ -695,21 +719,38 @@ class SpaceListDataSource(
             rooms.filter { it.sessionId == sessionId }.toImmutableList()
     }
 
-    data class PseudoSpaceSettings(
-        val favorites: Boolean,
-        val dms: Boolean,
-        val groups: Boolean,
-        val spacelessGroups: Boolean,
-        val spaceless: Boolean,
-        val notifications: Boolean,
-        val unread: Boolean,
-        val invites: Boolean,
-        val joined: Boolean,
-        val accounts: Boolean,
-        val clientUnreadCounts: Boolean,
+    data class SinglePseudoSpaceSettings(
+        val enabled: Boolean,
+        val order: SpaceOrder.ScPrefs,
     ) {
-        fun hasSpaceIndependentPseudoSpace() = favorites || dms || groups || notifications || unread || invites
+        companion object {
+            fun from(
+                enablePref: ScPref<Boolean>,
+                orderPref: ScPref<String>,
+                lookup: (ScPref<*>) -> Any?,
+            ) = SinglePseudoSpaceSettings(
+                order = SpaceOrder.ScPrefs(
+                    order = orderPref.safeLookup(lookup),
+                    pref = orderPref,
+                ),
+                enabled = enablePref.safeLookup(lookup),
+            )
+        }
     }
+
+    data class PseudoSpaceSettings(
+        val favorites: SinglePseudoSpaceSettings,
+        val dms: SinglePseudoSpaceSettings,
+        val groups: SinglePseudoSpaceSettings,
+        val spacelessGroups: SinglePseudoSpaceSettings,
+        val spaceless: SinglePseudoSpaceSettings,
+        val notifications: SinglePseudoSpaceSettings,
+        val unread: SinglePseudoSpaceSettings,
+        val invites: SinglePseudoSpaceSettings,
+        val joined: SinglePseudoSpaceSettings,
+        val accounts: SinglePseudoSpaceSettings,
+        val clientUnreadCounts: Boolean,
+    )
 }
 
 private fun ImageVector.spaceIcon() = SpaceListDataSource.PseudoSpaceIconSource.Icon(this)
@@ -717,16 +758,16 @@ private fun ImageVector.spaceIcon() = SpaceListDataSource.PseudoSpaceIconSource.
 fun ScPreferencesStore.pseudoSpaceSettingsFlow(): Flow<SpaceListDataSource.PseudoSpaceSettings> {
     return combinedSettingFlow { lookup ->
         SpaceListDataSource.PseudoSpaceSettings(
-            favorites = ScPrefs.PSEUDO_SPACE_FAVORITES.safeLookup(lookup),
-            dms = ScPrefs.PSEUDO_SPACE_DMS.safeLookup(lookup),
-            groups = ScPrefs.PSEUDO_SPACE_GROUPS.safeLookup(lookup),
-            spacelessGroups = ScPrefs.PSEUDO_SPACE_SPACELESS_GROUPS.safeLookup(lookup),
-            spaceless = ScPrefs.PSEUDO_SPACE_SPACELESS.safeLookup(lookup),
-            notifications = ScPrefs.PSEUDO_SPACE_NOTIFICATIONS.safeLookup(lookup),
-            unread = ScPrefs.PSEUDO_SPACE_UNREAD.safeLookup(lookup),
-            invites = ScPrefs.PSEUDO_SPACE_INVITES.safeLookup(lookup),
-            joined = ScPrefs.PSEUDO_SPACE_JOINED.safeLookup(lookup),
-            accounts = ScPrefs.PSEUDO_SPACE_ACCOUNTS.safeLookup(lookup),
+            favorites = SpaceListDataSource.SinglePseudoSpaceSettings.from(ScPrefs.PSEUDO_SPACE_FAVORITES, ScPrefs.PSEUDO_SPACE_ORDER_FAVORITES, lookup),
+            dms = SpaceListDataSource.SinglePseudoSpaceSettings.from(ScPrefs.PSEUDO_SPACE_DMS, ScPrefs.PSEUDO_SPACE_ORDER_DMS, lookup),
+            groups = SpaceListDataSource.SinglePseudoSpaceSettings.from(ScPrefs.PSEUDO_SPACE_GROUPS, ScPrefs.PSEUDO_SPACE_ORDER_GROUPS, lookup),
+            spacelessGroups = SpaceListDataSource.SinglePseudoSpaceSettings.from(ScPrefs.PSEUDO_SPACE_SPACELESS_GROUPS, ScPrefs.PSEUDO_SPACE_ORDER_SPACELESS_GROUPS, lookup),
+            spaceless = SpaceListDataSource.SinglePseudoSpaceSettings.from(ScPrefs.PSEUDO_SPACE_SPACELESS, ScPrefs.PSEUDO_SPACE_ORDER_SPACELESS, lookup),
+            notifications = SpaceListDataSource.SinglePseudoSpaceSettings.from(ScPrefs.PSEUDO_SPACE_NOTIFICATIONS, ScPrefs.PSEUDO_SPACE_ORDER_NOTIFICATIONS, lookup),
+            unread = SpaceListDataSource.SinglePseudoSpaceSettings.from(ScPrefs.PSEUDO_SPACE_UNREAD, ScPrefs.PSEUDO_SPACE_ORDER_UNREAD, lookup),
+            invites = SpaceListDataSource.SinglePseudoSpaceSettings.from(ScPrefs.PSEUDO_SPACE_INVITES, ScPrefs.PSEUDO_SPACE_ORDER_INVITES, lookup),
+            joined = SpaceListDataSource.SinglePseudoSpaceSettings.from(ScPrefs.PSEUDO_SPACE_JOINED, ScPrefs.PSEUDO_SPACE_ORDER_JOINED, lookup),
+            accounts = SpaceListDataSource.SinglePseudoSpaceSettings.from(ScPrefs.PSEUDO_SPACE_ACCOUNTS, ScPrefs.PSEUDO_SPACE_ORDER_ACCOUNTS, lookup),
             clientUnreadCounts = ScPrefs.CLIENT_GENERATED_UNREAD_COUNTS.safeLookup(lookup),
         )
     }
@@ -825,6 +866,20 @@ fun <T: SpaceListDataSource.AbstractSpaceHierarchyItem>List<T>.filterHierarchica
             ) as? T
         } else {
             it
+        }
+    }
+}
+
+fun List<SpaceListDataSource.AbstractSpaceHierarchyItem>.findHierarchical(
+    condition: (SpaceListDataSource.AbstractSpaceHierarchyItem) -> Boolean
+): SpaceListDataSource.AbstractSpaceHierarchyItem? {
+    return firstNotNullOfOrNull {
+        if (condition(it)) {
+            it
+        } else if (it is SpaceListDataSource.SpaceHierarchyItem) {
+            it.spaces.findHierarchical(condition)
+        } else {
+            null
         }
     }
 }

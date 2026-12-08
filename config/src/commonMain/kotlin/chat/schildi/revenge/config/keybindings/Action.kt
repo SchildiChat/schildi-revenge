@@ -108,6 +108,13 @@ sealed interface Action {
         DiscardEdit(aliases = listOf("discardImage")),
         SaveEdit(aliases = listOf("saveImage")),
     }
+    enum class OrderEditable(
+        override val aliases: kotlin.collections.List<String> = emptyList(),
+        override val args: kotlin.collections.List<ActionArgument> = emptyList(),
+    ) : Action {
+        MoveUp(args = listOf(ActionArgumentOptional(ActionArgumentPrimitive.Integer))),
+        MoveDown(args = listOf(ActionArgumentOptional(ActionArgumentPrimitive.Integer))),
+    }
     enum class Focus(
         override val aliases: kotlin.collections.List<String> = emptyList(),
         override val args: kotlin.collections.List<ActionArgument> = emptyList()

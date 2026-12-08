@@ -19,6 +19,8 @@ import kotlinx.serialization.json.Json
 import shire.res.generated.resources.Res
 import shire.res.generated.resources.about
 import shire.res.generated.resources.account_dev_tools_title
+import shire.res.generated.resources.action_reorder_accounts
+import shire.res.generated.resources.action_reorder_spaces
 import shire.res.generated.resources.action_space_discovery
 import shire.res.generated.resources.app_title_short
 import shire.res.generated.resources.diagnostics
@@ -305,6 +307,31 @@ sealed interface Destination {
         @Transient
         override val title = StringResourceHolder(Res.string.select_account)
         suspend fun build(sessionId: SessionId) = selectionType.buildDestination(sessionId)
+    }
+
+    @Serializable
+    data object OrderAccounts : Destination {
+        override val destinationId = DestinationEnum.OrderAccounts
+        override val category = DestinationCategory.SETTINGS
+        override val title = StringResourceHolder(Res.string.action_reorder_accounts)
+    }
+
+    @Serializable
+    data object OrderTopLevelSpaces : Destination {
+        override val destinationId = DestinationEnum.OrderTopLevelSpaces
+        override val category = DestinationCategory.SETTINGS
+        override val title = StringResourceHolder(Res.string.action_reorder_spaces)
+    }
+
+    @Serializable
+    data class OrderSpaceChildren(
+        override val sessionId: SessionId,
+        override val roomId: RoomId,
+    ) : WithRoom {
+        override val destinationId = DestinationEnum.OrderSpaceChildren
+        override val category = DestinationCategory.SETTINGS
+        @Transient
+        override val title = StringResourceHolder(Res.string.action_reorder_spaces)
     }
 
     @Serializable

@@ -230,7 +230,7 @@ object UiState {
         map = { it.userProfile },
         onEmpty = { emptyMap() },
         merge = { it.associateBy { it.userId } },
-    )
+    ).stateIn(scope, SharingStarted.WhileSubscribed(1000), emptyMap())
     val disambiguatedSessionNames = combine(knownSessionIds, ownProfiles) { sessionIds, profiles ->
         val allUserNames = profiles.values.mapNotNull { it.displayName }
         val allLocalParts = sessionIds.map { it.extractedDisplayName }

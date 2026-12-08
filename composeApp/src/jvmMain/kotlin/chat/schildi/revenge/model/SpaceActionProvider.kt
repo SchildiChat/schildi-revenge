@@ -12,8 +12,8 @@ import chat.schildi.revenge.config.keybindings.Action
 import chat.schildi.revenge.config.keybindings.KeyTrigger
 import chat.schildi.revenge.config.keybindings.SpaceCatchAllInviteMode
 import chat.schildi.revenge.config.keybindings.SpaceCatchAllMode
-import chat.schildi.revenge.model.spaces.SpaceListDataSource
 import chat.schildi.revenge.model.spaces.SpaceOrder
+import chat.schildi.revenge.preferences.RevengePrefs
 import chat.schildi.revenge.util.matrix.updateRoomAccountData
 import chat.schildi.revenge.util.matrix.updateRoomState
 import chat.schildi.revenge.util.tryOrNull
@@ -26,11 +26,13 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 class SpaceActionProvider(
-    val space: SpaceListDataSource.SpaceHierarchyItem,
-    val peekClient: suspend (SessionId) -> MatrixClient?,
+    val sessionId: SessionId,
+    val roomId: RoomId,
+    val order: SpaceOrder,
+    val peekClient: suspend () -> MatrixClient?,
 ) : KeyboardActionProvider<Action.Space> {
     override fun getPossibleActions() = Action.Space.entries.toSet().let {
-        if (space.order.canEdit) {
+        if (order.canEdit) {
             it
         } else {
             it - Action.Space.SetSortOrder
@@ -57,16 +59,34 @@ class SpaceActionProvider(
             scope = GlobalActionsScope,
             context = Dispatchers.IO,
         ) {
-            val sessionId = space.room.sessionId
-            val client = peekClient(sessionId) ?: return@launchActionAsync ActionResult.Failure("Client not ready")
+            val client = peekClient() ?: return@launchActionAsync ActionResult.Failure("Client not ready")
 
             when (action) {
-                Action.Space.CopySortOrder -> context.copyToClipboard(space.order.order ?: "null")
+                Action.Space.CopySortOrder -> context.copyToClipboard(order.order ?: "null")
                 Action.Space.SetSortOrder -> {
-                    val order = args.firstOrNull()
-                    when (space.order) {
-                        is SpaceOrder.AccountData -> setSortOrderAccountData(client, order)
-                        is SpaceOrder.SpaceChild -> setSortOrderParentSpace(client, space.order.parentSpaceId, order)
+                    val newOrder = args.firstOrNull()
+                    when (order) {
+                        is SpaceOrder.AccountData -> client.updateRoomAccountData(roomId, ROOM_ACCOUNT_DATA_SPACE_ORDER) {
+                            JsonObject(it.orEmpty()).withSpaceOrder(newOrder)
+                        }
+                        is SpaceOrder.SpaceChild -> client.withJoinedRoom(order.parentSpaceId) { parent ->
+                            parent.updateRoomState("m.space.child", roomId.value) {
+                                // Only set order for valid space children
+                                if (it.isNullOrEmpty()) {
+                                    it
+                                } else {
+                                    it.withSpaceOrder(newOrder)
+                                }
+                            }
+                        }
+                        is SpaceOrder.ScPrefs -> {
+                            if (newOrder == null) {
+                                RevengePrefs.clearSetting(order.pref)
+                            } else {
+                                RevengePrefs.setSetting(order.pref, newOrder)
+                            }
+                            ActionResult.Success()
+                        }
                     }
                 }
                 Action.Space.SetCatchAll -> client.withJoinedRoom { room ->
@@ -123,46 +143,65 @@ class SpaceActionProvider(
         }
     }
 
-    private suspend fun setSortOrderAccountData(client: MatrixClient, order: String?): ActionResult {
-        return client.updateRoomAccountData(space.room.summary.roomId, ROOM_ACCOUNT_DATA_SPACE_ORDER) {
-            it.orEmpty().toMutableMap().apply {
-                if (order == null) {
-                    remove("order")
-                } else {
-                    set("order", JsonPrimitive(order))
-                }
-            }.let(::JsonObject)
-        }
-    }
-
-    private suspend fun setSortOrderParentSpace(
-        client: MatrixClient,
-        parentSpaceId: RoomId,
-        order: String?
-    ): ActionResult {
-        return client.withJoinedRoom(parentSpaceId) { room ->
-            room.updateRoomState("m.space.child", space.room.summary.roomId.value) {
-                // Only set order for valid space children
-                if (it.isNullOrEmpty()) {
-                    it
-                } else {
-                    it.toMutableMap().apply {
-                        if (order == null) {
-                            remove("order")
-                        } else {
-                            set("order", JsonPrimitive(order))
-                        }
-                    }.let(::JsonObject)
-                }
-            }
-        }
-    }
-
     private suspend fun MatrixClient.withJoinedRoom(
-        roomId: RoomId = space.room.summary.roomId,
+        roomId: RoomId = this@SpaceActionProvider.roomId,
         block: suspend (JoinedRoom) -> ActionResult,
     ): ActionResult {
         val room = getJoinedRoom(roomId) ?: return ActionResult.Failure("Room not ready")
         return room.use { block(it) }
     }
 }
+
+class PseudoSpaceActionProvider(
+    val order: SpaceOrder.ScPrefs,
+) : KeyboardActionProvider<Action.Space> {
+    override fun getPossibleActions() = setOf(
+        Action.Space.CopySortOrder,
+        Action.Space.SetSortOrder,
+    )
+
+    override fun ensureActionType(action: Action) = action as? Action.Space
+
+    override fun handleNavigationModeEvent(
+        context: ActionContext,
+        key: KeyTrigger
+    ): ActionResult {
+        val keyConfig = context.keybindingConfig ?: return ActionResult.NoMatch
+        return keyConfig.space.execute(context, key, ::handleAction)
+    }
+
+    override fun handleAction(
+        context: ActionContext,
+        action: Action.Space,
+        args: List<String>
+    ): ActionResult {
+        return when (action) {
+            Action.Space.CopySortOrder -> context.copyToClipboard(order.order ?: "null")
+            Action.Space.SetSortOrder -> {
+                context.launchActionAsync(
+                    actionName = action.name,
+                    scope = GlobalActionsScope,
+                ) {
+                    val newOrder = args.firstOrNull()
+                    if (newOrder == null) {
+                        RevengePrefs.clearSetting(order.pref)
+                    } else {
+                        RevengePrefs.setSetting(order.pref, newOrder)
+                    }
+                    ActionResult.Success()
+                }
+            }
+            else -> ActionResult.Inapplicable
+        }
+    }
+}
+
+internal fun JsonObject.withSpaceOrder(order: String?) = JsonObject(
+    toMutableMap().apply {
+        if (order == null) {
+            remove("order")
+        } else {
+            set("order", JsonPrimitive(order))
+        }
+    }
+)

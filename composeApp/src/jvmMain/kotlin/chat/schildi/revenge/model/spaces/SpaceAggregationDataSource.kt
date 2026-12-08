@@ -16,7 +16,6 @@ import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.room.CurrentUserMembership
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -148,10 +147,13 @@ fun SpaceUnreadCounts.add(
 
 internal fun List<SpaceListDataSource.AbstractSpaceHierarchyItem>.mergeSpaceHierarchy(
     sessionIdComparator: Comparator<SessionId>,
+    spaceComparator: SpaceComparator = SpaceComparator(sessionIdComparator),
 ): ImmutableList<SpaceListDataSource.AbstractSpaceHierarchyItem> {
     val pseudoSpaces = filterIsInstance<SpaceListDataSource.PseudoSpaceItem>()
     val realSpaces = filterIsInstance<SpaceListDataSource.SpaceHierarchyItem>()
-    return (pseudoSpaces + realSpaces.mergeSpaceSessionDuplicates(sessionIdComparator)).toImmutableList()
+    return (pseudoSpaces + realSpaces.mergeSpaceSessionDuplicates(sessionIdComparator))
+        .sortedWith(spaceComparator)
+        .toImmutableList()
 }
 
 private fun List<SpaceListDataSource.SpaceHierarchyItem>.mergeSpaceSessionDuplicates(
@@ -180,7 +182,6 @@ private fun List<SpaceListDataSource.SpaceHierarchyItem>.mergeSpaceSessionDuplic
                 flattenedRooms = prioritized.flatMap { it.flattenedRooms }.toImmutableSet(),
                 unreadCounts = unreadCount,
                 mergedRooms = mergedRooms.map { it.room }.toImmutableList(),
-                mergedOrders = duplicates.associate { it.room.sessionId to it.order }.toImmutableMap(),
                 orphanCatcher = duplicates.mapNotNull { it.orphanCatcher }.flatten()
             )
         }

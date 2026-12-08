@@ -74,6 +74,10 @@ data class AppStateStore(
         it.copy(lastInboxState = state)
     }
 
+    fun persistAccountOrder(order: List<String>) = update {
+        it.copy(sortedAccounts = order + it.sortedAccounts.filterNot(order::contains))
+    }
+
     fun persistMutedAccounts(mutedAccounts: List<String>) = update {
         it.copy(mutedAccounts = mutedAccounts.sorted())
     }

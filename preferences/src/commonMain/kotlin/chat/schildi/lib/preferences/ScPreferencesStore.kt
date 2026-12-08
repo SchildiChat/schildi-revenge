@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.first
 
 interface ScPreferencesStore {
     suspend fun <T>setSetting(scPref: ScPref<T>, value: T)
+    suspend fun <T>clearSetting(scPref: ScPref<T>)
     suspend fun <T>setSettingTypesafe(scPref: ScPref<T>, value: Any?)
     fun <T> settingFlow(scPref: ScPref<T>): Flow<T>
     fun <T> combinedSettingValueAndEnabledFlow(transform: ((ScPref<*>) -> Any?, (ScPref<*>) -> Boolean) -> T): Flow<T>

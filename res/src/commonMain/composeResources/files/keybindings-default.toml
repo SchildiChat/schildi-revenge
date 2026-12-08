@@ -45,4 +45,8 @@ list = [
 imageEditAble = [
     { key = "V", ctrl = true, action = "PasteFromClipboard" },
 ]
+orderEditable = [
+    { key = "DirectionUp", alt = true, action = "MoveUp" },
+    { key = "DirectionDown", alt = true, action = "MoveDown" },
+]
 split = []
