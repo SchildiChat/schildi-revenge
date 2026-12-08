@@ -11,7 +11,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import chat.schildi.revenge.compose.components.SelectionContainerUnlessTouch
 import chat.schildi.revenge.compose.components.WithTooltip
-import chat.schildi.theme.scExposures
+import chat.schildi.theme.scAvatarColorsFor
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.timeline.item.event.PerMessageProfile
 import io.element.android.libraries.matrix.api.timeline.item.event.ProfileDetails
@@ -51,12 +51,11 @@ fun SenderName(
         }
         else -> AnnotatedString(senderId.value)
     }
-    // TODO user coloring?
     WithTooltip(senderId.value, modifier, hoverOnly = true) {
         SelectionContainerUnlessTouch {
             Text(
                 text = renderedName,
-                color = MaterialTheme.scExposures.accentColor,
+                color = scAvatarColorsFor(senderId.value).foreground,
                 style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
