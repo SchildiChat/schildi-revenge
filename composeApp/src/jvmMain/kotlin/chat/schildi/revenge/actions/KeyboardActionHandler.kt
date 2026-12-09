@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.focus.FocusState
@@ -23,6 +22,7 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.platform.Clipboard
+import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -1298,10 +1298,19 @@ class KeyboardActionHandler(
             this@KeyboardActionHandler.publishMessage(message)
         override fun dismissMessage(uniqueId: String) =
             this@KeyboardActionHandler.dismissMessage(uniqueId)
-        override fun copyToClipboard(content: String, description: ComposableStringHolder?) =
-            this@KeyboardActionHandler.copyToClipboard(this, content, description)
+        override fun copyToClipboard(
+            content: String,
+            description: ComposableStringHolder?,
+            formattedContent: FormattedClipboardMessage?,
+        ) = this@KeyboardActionHandler.copyToClipboard(
+            context = this,
+            content = content,
+            description = description,
+            formattedContent = formattedContent,
+        )
         override fun viewInExternalApp(content: String, fileExtension: String) =
             this@KeyboardActionHandler.viewInExternalApp(this, content, fileExtension)
+        override suspend fun getClipboardEntry() = clipboard?.getClipEntry()
         override fun getFilesFromClipboard() = this@KeyboardActionHandler.getFilesFromClipboard()
         override fun getStringFromClipboard() = this@KeyboardActionHandler.getStringFromClipboard()
         override fun openLink(uri: String): ActionResult =
@@ -3247,12 +3256,16 @@ class KeyboardActionHandler(
         }
     }
 
-    @OptIn(ExperimentalComposeUiApi::class)
-    fun copyToClipboard(context: ActionContext, content: String, description: ComposableStringHolder?): ActionResult {
+    fun copyToClipboard(
+        context: ActionContext,
+        content: String,
+        description: ComposableStringHolder?,
+        formattedContent: FormattedClipboardMessage? = null,
+    ): ActionResult {
         val localClipboard = clipboard ?: return ActionResult.Failure("No clipboard found")
         context.launchActionAsync("copyToClipboard", scope) {
             localClipboard.setClipEntry(
-                platformTextClipEntry(content)
+                platformTextClipEntry(content, formattedContent)
             )
             publishMessage(
                 AppMessage(
@@ -3906,8 +3919,13 @@ interface ActionContext {
     val windowId: WindowId
     fun publishMessage(message: AbstractAppMessage)
     fun dismissMessage(uniqueId: String)
-    fun copyToClipboard(content: String, description: ComposableStringHolder? = null): ActionResult
+    fun copyToClipboard(
+        content: String,
+        description: ComposableStringHolder? = null,
+        formattedContent: FormattedClipboardMessage? = null,
+    ): ActionResult
     fun viewInExternalApp(content: String, fileExtension: String = ".txt"): ActionResult
+    suspend fun getClipboardEntry(): ClipEntry?
     fun getFilesFromClipboard(): List<File>
     fun getStringFromClipboard(): String?
     fun openLink(uri: String): ActionResult

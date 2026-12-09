@@ -58,6 +58,7 @@ import chat.schildi.revenge.Dimens
 import chat.schildi.revenge.MessageFormatDefaults
 import chat.schildi.revenge.actions.FocusRole
 import chat.schildi.revenge.actions.currentActionContext
+import chat.schildi.revenge.actions.platformReceiveFormattedPaste
 import chat.schildi.revenge.compose.components.ScIconButton
 import chat.schildi.revenge.compose.components.WithTooltip
 import chat.schildi.revenge.compose.destination.conversation.event.message.ReplyContent
@@ -66,8 +67,10 @@ import chat.schildi.revenge.compose.focus.keyFocusable
 import chat.schildi.revenge.model.Attachment
 import chat.schildi.lib.preferences.ComposerFormat
 import chat.schildi.lib.preferences.toComposerFormatOrDefault
+import chat.schildi.revenge.compose.components.thenIf
 import chat.schildi.revenge.compose.destination.conversation.event.message.MessageRenderContext
 import chat.schildi.revenge.compose.destination.conversation.event.message.toInlineContent
+import chat.schildi.revenge.compose.util.pasteFormattedMessage
 import chat.schildi.revenge.matrixBodyDrawStyle
 import chat.schildi.revenge.matrixBodyFormatter
 import chat.schildi.revenge.model.ComposerRoomInfo
@@ -232,6 +235,11 @@ fun ComposerRow(
                     }
                     .onFocusChanged {
                         isFocused = it.isFocused
+                    }
+                    .thenIf(!isSendInProgress && format != ComposerFormat.PLAIN) {
+                        platformReceiveFormattedPaste { clip ->
+                            textFieldState.pasteFormattedMessage(clip, format, markdownFeatures)
+                        }
                     },
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Sentences,

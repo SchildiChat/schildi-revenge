@@ -32,6 +32,7 @@ import chat.schildi.revenge.actions.AppMessage
 import chat.schildi.revenge.actions.ConfirmActionAppMessage
 import chat.schildi.revenge.actions.FlatMergedKeyboardActionProvider
 import chat.schildi.revenge.actions.FocusRole
+import chat.schildi.revenge.actions.FormattedClipboardMessage
 import chat.schildi.revenge.actions.KeyboardActionProvider
 import chat.schildi.revenge.actions.RoomContextSuggestionsProvider
 import chat.schildi.revenge.actions.UserIdSuggestion
@@ -44,10 +45,12 @@ import chat.schildi.revenge.actions.orActionValidationError
 import chat.schildi.revenge.actions.platformHasUserFacingFilePaths
 import chat.schildi.revenge.actions.platformOpenFile
 import chat.schildi.revenge.actions.platformPersistDownload
+import chat.schildi.revenge.actions.readClipboardText
 import chat.schildi.revenge.actions.toActionResult
 import chat.schildi.revenge.compose.destination.conversation.virtual.TimelineItemDebugLineInstance
 import chat.schildi.revenge.compose.search.SearchProvider
 import chat.schildi.revenge.compose.util.insertAtCursor
+import chat.schildi.revenge.compose.util.pasteFormattedMessage
 import chat.schildi.revenge.config.keybindings.Action
 import chat.schildi.revenge.config.keybindings.ActionArgumentPrimitive
 import chat.schildi.revenge.config.keybindings.KeyTrigger
@@ -161,6 +164,7 @@ import io.element.android.libraries.matrix.api.timeline.item.event.StickerMessag
 import io.element.android.libraries.matrix.api.timeline.item.event.TextLikeMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.VideoMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.VoiceMessageType
+import io.element.android.libraries.matrix.api.timeline.item.event.formattedBody
 import io.element.android.libraries.matrix.api.timeline.item.event.getDisambiguatedDisplayName
 import io.element.android.libraries.matrix.api.timeline.item.event.toEventOrTransactionId
 import io.element.android.libraries.matrix.api.timeline.item.virtual.VirtualTimelineItem
@@ -1956,11 +1960,17 @@ class ConversationViewModel(
                     if (DraftRepo.isSendInProgress(draftKey) || composerState.value !is DraftValue) {
                         return@run ActionResult.Inapplicable
                     }
-                    val content = getStringFromClipboard()
-                    if (content.isNullOrBlank()) {
-                        ActionResult.Inapplicable
-                    } else {
-                        DraftRepo.ensureDraftState(draftKey).textFieldState.insertAtCursor(content)
+                    launchActionAsync("composerPasteText", viewModelScope) {
+                        val clip = getClipboardEntry() ?: return@launchActionAsync ActionResult.Inapplicable
+                        val draft = composerState.value as? DraftValue ?: return@launchActionAsync ActionResult.Inapplicable
+                        if (DraftRepo.isSendInProgress(draftKey)) return@launchActionAsync ActionResult.Inapplicable
+                        val field = DraftRepo.ensureDraftState(draftKey).textFieldState
+                        val format = draft.formatOverride ?: preferredComposerFormat.value
+                        if (!field.pasteFormattedMessage(clip, format, roomMarkdownFeatures.value)) {
+                            val text = clip.readClipboardText()?.takeUnless(String::isBlank)
+                                ?: return@launchActionAsync ActionResult.Inapplicable
+                            field.insertAtCursor(text)
+                        }
                         ActionResult.Success()
                     }
                 }
@@ -2626,17 +2636,24 @@ class ConversationViewModel(
                     } ?: ActionResult.Inapplicable
 
                     Action.Event.CopyContent -> {
-                        (event.content as? MessageContent)?.body?.let { content ->
-                            copyToClipboard(content, Res.string.command_copy_name_message_content.toStringHolder())
+                        (event.content as? MessageContent)?.let { content ->
+                            val formatted = content.formattedBody()?.takeIf { it.format == MessageFormat.HTML }
+                                ?.let {
+                                    FormattedClipboardMessage(
+                                        html = it.body,
+                                        hasRoomMention = content.isRoomMention == true
+                                    )
+                                }
+                            copyToClipboard(
+                                content.body,
+                                Res.string.command_copy_name_message_content.toStringHolder(),
+                                formatted
+                            )
                         } ?: ActionResult.Inapplicable
                     }
 
                     Action.Event.CopyFormattedBody -> {
-                        val formattedBody = when (val type = (event.content as? MessageContent)?.type) {
-                            is TextLikeMessageType -> type.formatted
-                            is MessageTypeWithAttachment -> type.formattedCaption
-                            else -> null
-                        }
+                        val formattedBody = (event.content as? MessageContent)?.formattedBody()
                         formattedBody?.let {
                             copyToClipboard(it.body, Res.string.command_copy_name_formatted_message_content.toStringHolder())
                         } ?: ActionResult.Inapplicable
@@ -3069,7 +3086,7 @@ class ConversationViewModel(
             ComposerFormat.MARKDOWN -> formattedBody?.takeIf { it.format == MessageFormat.HTML }?.let { formatted ->
                 MatrixMarkdownParser(
                     roomMarkdownFeatures.value,
-                    MessageFormatDefaults.parseStyle,
+                    MessageFormatDefaults.composerParseStyle,
                 ).fromHtml(formatted.body, allowRoomMention = hasRoomMention).let {
                     Pair(it.text, it.entities)
                 }

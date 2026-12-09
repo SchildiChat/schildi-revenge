@@ -202,3 +202,10 @@ fun EventContent.perMessageProfile(): PerMessageProfile? {
         else -> null
     }
 }
+
+// SC
+fun MessageContent.formattedBody(): FormattedBody? = when (val type = type) {
+    is TextLikeMessageType -> type.formatted
+    is MessageTypeWithAttachment -> type.formattedCaption
+    else -> null
+}
