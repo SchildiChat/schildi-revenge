@@ -51,6 +51,7 @@ import chat.schildi.revenge.compose.destination.conversation.virtual.TimelineIte
 import chat.schildi.revenge.compose.search.SearchProvider
 import chat.schildi.revenge.compose.util.insertAtCursor
 import chat.schildi.revenge.compose.util.pasteFormattedMessage
+import chat.schildi.revenge.compose.util.selectedContent
 import chat.schildi.revenge.config.keybindings.Action
 import chat.schildi.revenge.config.keybindings.ActionArgumentPrimitive
 import chat.schildi.revenge.config.keybindings.KeyTrigger
@@ -1953,6 +1954,19 @@ class ConversationViewModel(
                         DraftRepo.ensureDraftState(draftKey).textFieldState.insertAtCursor(args[0])
                         ActionResult.Success()
                     }
+                }
+
+                Action.Conversation.ComposerCopySelection -> {
+                    draftKey ?: return@run ActionResult.Inapplicable
+                    if (composerState.value !is DraftValue) return@run ActionResult.Inapplicable
+                    val selected = DraftRepo.ensureDraftState(draftKey).textFieldState.selectedContent()
+                        ?: return@run ActionResult.Inapplicable
+                    copyToClipboard(
+                        selected.text,
+                        Res.string.command_copy_name_message_content.toStringHolder(),
+                        composerEntities = selected.entities,
+                        silent = true,
+                    )
                 }
 
                 Action.Conversation.ComposerPasteText -> {

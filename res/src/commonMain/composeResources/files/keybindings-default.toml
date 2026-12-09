@@ -8,7 +8,9 @@ appMessage = [
 ]
 inbox = []
 conversation = [
+    { key = "C", ctrl = true, action = "ComposerCopySelection" },
     { key = "V", ctrl = true, action = "ComposerPasteAttachment" },
+    { key = "V", ctrl = true, action = "ComposerPasteText" },
     { key = "Enter", action = "ComposerSuggestionApplySelected" },
     { key = "Enter", action = "ComposerSend" },
     { key = "Enter", ctrl = true, action = "ComposerSend" },

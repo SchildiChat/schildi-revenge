@@ -103,6 +103,7 @@ import chat.schildi.revenge.util.tryOrNull
 import co.touchlab.kermit.Logger
 import coil3.PlatformContext
 import com.beeper.android.messageformat.MatrixToLink
+import com.beeper.android.messageformat.markdown.MatrixInlineEntity
 import io.element.android.libraries.core.coroutine.childScope
 import io.element.android.libraries.core.extensions.flatMap
 import io.element.android.libraries.core.extensions.runCatchingExceptions
@@ -1302,11 +1303,15 @@ class KeyboardActionHandler(
             content: String,
             description: ComposableStringHolder?,
             formattedContent: FormattedClipboardMessage?,
+            composerEntities: List<MatrixInlineEntity>,
+            silent: Boolean,
         ) = this@KeyboardActionHandler.copyToClipboard(
             context = this,
             content = content,
             description = description,
             formattedContent = formattedContent,
+            composerEntities = composerEntities,
+            silent = silent,
         )
         override fun viewInExternalApp(content: String, fileExtension: String) =
             this@KeyboardActionHandler.viewInExternalApp(this, content, fileExtension)
@@ -3261,25 +3266,31 @@ class KeyboardActionHandler(
         content: String,
         description: ComposableStringHolder?,
         formattedContent: FormattedClipboardMessage? = null,
+        composerEntities: List<MatrixInlineEntity> = emptyList(),
+        silent: Boolean = false,
     ): ActionResult {
         val localClipboard = clipboard ?: return ActionResult.Failure("No clipboard found")
-        context.launchActionAsync("copyToClipboard", scope) {
+        return context.launchActionAsync("copyToClipboard", scope) {
             localClipboard.setClipEntry(
-                platformTextClipEntry(content, formattedContent)
+                platformTextClipEntry(content, formattedContent, composerEntities)
             )
-            publishMessage(
-                AppMessage(
-                    if (description == null) {
-                        StringResourceHolder(Res.string.command_copied_content_to_clipboard, content.toStringHolder())
-                    } else {
-                        StringResourceHolder(Res.string.command_copied_to_clipboard, description)
-                    },
-                    uniqueId = "clipboard",
+            if (!silent) {
+                publishMessage(
+                    AppMessage(
+                        if (description == null) {
+                            StringResourceHolder(
+                                Res.string.command_copied_content_to_clipboard,
+                                content.toStringHolder()
+                            )
+                        } else {
+                            StringResourceHolder(Res.string.command_copied_to_clipboard, description)
+                        },
+                        uniqueId = "clipboard",
+                    )
                 )
-            )
+            }
             ActionResult.Success()
         }
-        return ActionResult.Success()
     }
 
     fun viewInExternalApp(context: ActionContext, content: String, fileExtension: String = ".txt"): ActionResult {
@@ -3923,6 +3934,8 @@ interface ActionContext {
         content: String,
         description: ComposableStringHolder? = null,
         formattedContent: FormattedClipboardMessage? = null,
+        composerEntities: List<MatrixInlineEntity> = emptyList(),
+        silent: Boolean = false,
     ): ActionResult
     fun viewInExternalApp(content: String, fileExtension: String = ".txt"): ActionResult
     suspend fun getClipboardEntry(): ClipEntry?

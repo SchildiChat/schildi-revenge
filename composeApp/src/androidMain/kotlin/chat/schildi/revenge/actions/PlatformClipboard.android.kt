@@ -8,16 +8,27 @@ import androidx.compose.foundation.content.contentReceiver
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipEntry
+import com.beeper.android.messageformat.markdown.MatrixInlineEntity
 
 private const val ROOM_MENTION_KEY = "chat.schildi.revenge.clipboard.has_room_mention.v1"
+private const val COMPOSER_ENTITIES_KEY = "chat.schildi.revenge.clipboard.composer_entities.v1"
 
-actual fun platformTextClipEntry(content: String, formatted: FormattedClipboardMessage?): ClipEntry {
+actual fun platformTextClipEntry(
+    content: String,
+    formatted: FormattedClipboardMessage?,
+    composerEntities: List<MatrixInlineEntity>,
+): ClipEntry {
     val clip = if (formatted != null && formatted.html.isUsableClipboardHtml()) {
         ClipData.newHtmlText(null, content, formatted.html).apply {
             description.extras = PersistableBundle().apply { putBoolean(ROOM_MENTION_KEY, formatted.hasRoomMention) }
         }
     } else {
         ClipData.newPlainText(null, content)
+    }
+    composerEntities.encodeClipboardEntities()?.let { payload ->
+        clip.description.extras = (clip.description.extras ?: PersistableBundle()).apply {
+            putString(COMPOSER_ENTITIES_KEY, payload)
+        }
     }
     return ClipEntry(clip)
 }
@@ -26,6 +37,9 @@ internal actual fun ClipEntry.readClipboardText(): String? = (0 until clipData.i
     .mapNotNull { clipData.getItemAt(it).text?.toString() }
     .takeIf { it.isNotEmpty() }
     ?.joinToString("\n")
+
+internal actual fun ClipEntry.readComposerEntitiesPayload(): String? =
+    if (clipData.itemCount == 1) clipData.description.extras?.getString(COMPOSER_ENTITIES_KEY) else null
 
 internal actual fun ClipEntry.readFormattedMessage(): FormattedClipboardMessage? {
     if (clipData.itemCount != 1) return null
