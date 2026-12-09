@@ -22,7 +22,6 @@ val scAvatarColorsDark = listOf(
 
 val scAvatarColorsLight = scAvatarColorsDark
 
-// Same hash as Element X / SchildiChat Next (sum of char codes modulo palette size)
 @Composable
 fun scAvatarColorsFor(id: String): AvatarColors {
     val colors = if (MaterialTheme.scExposures.isDarkTheme) scAvatarColorsDark else scAvatarColorsLight
