@@ -6,10 +6,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.asAwtTransferable
+import coil3.PlatformContext
+import java.awt.Toolkit
 import com.beeper.android.messageformat.markdown.MatrixInlineEntity
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.StringSelection
 import java.awt.datatransfer.Transferable
+import java.io.File
 
 private val roomMentionFlavor = DataFlavor("application/vnd.chat.schildi.revenge.room-mention-v1;class=java.lang.String")
 private val composerEntitiesFlavor = DataFlavor("application/vnd.chat.schildi.revenge.composer-entities-v1;class=java.lang.String")
@@ -49,6 +52,16 @@ private fun ClipEntry.readString(flavor: DataFlavor): String? = asAwtTransferabl
     ?.let { runCatching { it.getTransferData(flavor) as? String }.getOrNull() }
 
 internal actual fun ClipEntry.readClipboardText(): String? = readString(DataFlavor.stringFlavor)
+
+internal actual fun platformGetClipboardEntry(context: PlatformContext): ClipEntry? =
+    runCatching { Toolkit.getDefaultToolkit().systemClipboard.getContents(null) }.getOrNull()?.let { ClipEntry(it) }
+
+internal actual fun ClipEntry.readClipboardFiles(): List<File> {
+    val contents = asAwtTransferable ?: return emptyList()
+    if (!contents.isDataFlavorSupported(DataFlavor.javaFileListFlavor)) return emptyList()
+    val files = runCatching { contents.getTransferData(DataFlavor.javaFileListFlavor) as? List<*> }.getOrNull()
+    return files?.filterIsInstance<File>().orEmpty()
+}
 
 internal actual fun ClipEntry.readComposerEntitiesPayload(): String? = readString(composerEntitiesFlavor)
 

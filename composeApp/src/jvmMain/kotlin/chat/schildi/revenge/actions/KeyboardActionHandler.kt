@@ -167,8 +167,6 @@ import shire.res.generated.resources.command_not_applicable
 import shire.res.generated.resources.command_not_found
 import shire.res.generated.resources.toast_bug_report_progress
 import shire.res.generated.resources.toast_room_created
-import java.awt.Toolkit
-import java.awt.datatransfer.DataFlavor
 import java.io.File
 import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
@@ -3319,28 +3317,9 @@ class KeyboardActionHandler(
         }
     }
 
-    fun getStringFromClipboard(): String? {
-        val systemClipboard = Toolkit.getDefaultToolkit().systemClipboard
-        val contents = systemClipboard.getContents(null) ?: return null
+    fun getStringFromClipboard(): String? = platformGetClipboardEntry(platformContext)?.readClipboardText()
 
-        return if (contents.isDataFlavorSupported(DataFlavor.stringFlavor)) {
-            contents.getTransferData(DataFlavor.stringFlavor) as? String
-        } else {
-            null
-        }
-    }
-
-    fun getFilesFromClipboard(): List<File> {
-        val systemClipboard = Toolkit.getDefaultToolkit().systemClipboard
-        val contents = systemClipboard.getContents(null) ?: return emptyList()
-
-        return if (contents.isDataFlavorSupported(DataFlavor.javaFileListFlavor)) {
-            @Suppress("UNCHECKED_CAST")
-            contents.getTransferData(DataFlavor.javaFileListFlavor) as? List<File> ?: emptyList()
-        } else {
-            emptyList()
-        }
-    }
+    fun getFilesFromClipboard(): List<File> = platformGetClipboardEntry(platformContext)?.readClipboardFiles().orEmpty()
 
     fun openLink(uri: String): ActionResult {
         if (uri.startsWith("matrix:")) {

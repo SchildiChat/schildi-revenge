@@ -1,6 +1,7 @@
 package chat.schildi.revenge.actions
 
 import android.content.ClipData
+import android.content.ClipboardManager
 import android.os.PersistableBundle
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.content.TransferableContent
@@ -8,6 +9,8 @@ import androidx.compose.foundation.content.contentReceiver
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipEntry
+import coil3.PlatformContext
+import java.io.File
 import com.beeper.android.messageformat.markdown.MatrixInlineEntity
 
 private const val ROOM_MENTION_KEY = "chat.schildi.revenge.clipboard.has_room_mention.v1"
@@ -32,6 +35,12 @@ actual fun platformTextClipEntry(
     }
     return ClipEntry(clip)
 }
+
+internal actual fun platformGetClipboardEntry(context: PlatformContext): ClipEntry? =
+    context.getSystemService(ClipboardManager::class.java)?.primaryClip?.let { ClipEntry(it) }
+
+// Android clipboard attachments are typically content URIs, not local files.
+internal actual fun ClipEntry.readClipboardFiles(): List<File> = emptyList()
 
 internal actual fun ClipEntry.readClipboardText(): String? = (0 until clipData.itemCount)
     .mapNotNull { clipData.getItemAt(it).text?.toString() }
