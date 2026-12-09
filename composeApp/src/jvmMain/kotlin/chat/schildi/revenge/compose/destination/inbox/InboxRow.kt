@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Gesture
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -71,6 +72,7 @@ import chat.schildi.revenge.model.ScopedRoomKey
 import chat.schildi.theme.scExposures
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
+import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.api.room.CurrentUserMembership
 import io.element.android.libraries.matrix.api.room.preferOpenAtBottom
@@ -78,6 +80,7 @@ import io.element.android.libraries.matrix.api.roomlist.LatestEventValue
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
 import io.element.android.libraries.matrix.api.timeline.item.event.getDisplayName
 import io.element.android.libraries.matrix.api.user.MatrixUser
+import kotlinx.collections.immutable.ImmutableList
 import org.jetbrains.compose.resources.stringResource
 import shire.res.generated.resources.Res
 import shire.res.generated.resources.action_join
@@ -93,10 +96,10 @@ import kotlin.math.max
 fun InboxRow(
     viewModel: InboxViewModel,
     room: ScopedRoomSummary,
-    hasDraft: Boolean,
     user: MatrixUser?,
     needsAccountDisambiguation: Boolean,
     modifier: Modifier = Modifier,
+    drafts: ImmutableList<ThreadId?>? = null,
     iconsOnly: Boolean = false,
 ) {
     ComposeSessionScope(room.sessionId) {
@@ -202,7 +205,7 @@ fun InboxRow(
                             .padding(start = Dimens.Inbox.avatarItemPadding)
                     ) {
                         Row(modifier = Modifier.fillMaxWidth()) {
-                            ScNameAndTimestampRow(room.summary, hasDraft)
+                            ScNameAndTimestampRow(room.summary, drafts)
                         }
                         Row(modifier = Modifier.fillMaxWidth()) {
                             ScLastMessageAndIndicatorRow(viewModel, room)
@@ -215,7 +218,10 @@ fun InboxRow(
 }
 
 @Composable
-private fun RowScope.ScNameAndTimestampRow(room: RoomSummary, hasDraft: Boolean) {
+private fun RowScope.ScNameAndTimestampRow(
+    room: RoomSummary,
+    drafts: ImmutableList<ThreadId?>? = null,
+) {
     // Name
     val primaryName = room.info.privateRoomName ?: room.info.name ?: room.roomId.value
     val secondaryName = if (room.info.privateRoomName != null && room.info.name != null) {
@@ -261,16 +267,32 @@ private fun RowScope.ScNameAndTimestampRow(room: RoomSummary, hasDraft: Boolean)
         )
     }
     Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Dimens.horizontalArrangement,
         modifier = Modifier.padding(start = Dimens.horizontalItemPaddingBig),
     ) {
-        if (hasDraft) {
-            Icon(
-                imageVector = Icons.Default.Edit,
-                contentDescription = null,
-                modifier = Modifier.size(Dimens.Inbox.smallIcon),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        if (!drafts.isNullOrEmpty()) {
+            Row(
+                horizontalArrangement = Dimens.horizontalArrangementSmall,
+            ) {
+                // Threaded draft
+                if (drafts.any { it != null }) {
+                    Icon(
+                        imageVector = Icons.Default.Gesture,
+                        contentDescription = null,
+                        modifier = Modifier.size(Dimens.Inbox.smallIcon),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                // Main timeline draft
+                if (drafts.any { it == null }) {
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = null,
+                        modifier = Modifier.size(Dimens.Inbox.smallIcon),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
         // Favorite
         if (room.info.isFavorite && ScPrefs.PIN_FAVORITES.value()) {

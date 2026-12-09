@@ -25,6 +25,7 @@ import io.element.android.libraries.matrix.api.timeline.item.event.EventOrTransa
 import io.element.android.libraries.matrix.api.timeline.item.event.InReplyTo
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.toPersistentList
 import kotlinx.collections.immutable.toPersistentMap
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -257,11 +258,15 @@ object DraftRepo {
     private val sendInProgress = MutableStateFlow<Set<DraftKey>>(emptySet())
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val roomsWithDrafts = drafts.flatMapLatest {
+    val threadsWithDrafts = drafts.flatMapLatest {
         snapshotFlow {
             it.filterValues {
                 !it.snapshot().isEmpty()
-            }.keys.map { ScopedRoomKey(it.sessionId, it.roomId) }.toSet()
+            }.keys.groupBy {
+                ScopedRoomKey(it.sessionId, it.roomId)
+            }.mapValues {
+                it.value.map { it.threadId }.toPersistentList()
+            }.toPersistentMap()
         }
     }
 

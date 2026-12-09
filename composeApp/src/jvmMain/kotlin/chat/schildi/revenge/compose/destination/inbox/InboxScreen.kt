@@ -33,9 +33,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -43,7 +43,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -78,6 +77,7 @@ import chat.schildi.revenge.model.spaces.resolveSelection
 import chat.schildi.revenge.publishTitle
 import chat.schildi.revenge.viewModelKey
 import chat.schildi.theme.scExposures
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
@@ -130,7 +130,7 @@ fun InboxScreen(
         rememberLazyListState()
     }
 
-    val drafts = DraftRepo.roomsWithDrafts.collectAsState(persistentSetOf())
+    val drafts by DraftRepo.threadsWithDrafts.collectAsState(persistentMapOf())
     FocusContainer(
         LocalSearchProvider provides viewModel,
         LocalKeyboardActionProvider provides viewModel.hierarchicalKeyboardActionProvider(),
@@ -301,9 +301,9 @@ fun InboxScreen(
                                 InboxRow(
                                     viewModel,
                                     room,
-                                    hasDraft = room.key in drafts.value,
                                     user = remember(accounts) { accounts?.get(room.sessionId)?.user },
                                     needsAccountDisambiguation = needsDisambiguation,
+                                    drafts = drafts[room.key],
                                     iconsOnly = iconsOnly,
                                 )
                             }
