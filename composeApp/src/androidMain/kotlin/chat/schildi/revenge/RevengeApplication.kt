@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.emoji2.text.EmojiCompat
 import ca.gosyer.appdirs.impl.attachAppDirs
 import chat.schildi.revenge.glue.AndroidSyncOrchestrationAppStateProvider
+import chat.schildi.revenge.model.DraftRepo
 import chat.schildi.revenge.notification.AndroidNotifier
 import chat.schildi.revenge.preferences.RevengePrefs
 import chat.schildi.revenge.push.AndroidPushRegistrationHandler
@@ -54,6 +55,7 @@ class RevengeApplication : Application() {
         EmojiCompat.init(this)
 
         val initScope = ScCoroutines.scope(Dispatchers.IO, "AppInit")
+        DraftRepo.startPersistence()
         ComposerAttachmentCache.clearAsync(initScope)
         ExternalViewCache.clearAsync(initScope)
         AndroidSyncOrchestrationAppStateProvider.start(this)

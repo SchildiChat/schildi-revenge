@@ -6,6 +6,7 @@ import chat.schildi.revenge.config.keybindings.Action
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.platformLogWriter
 import chat.schildi.revenge.ipc.SingleInstance
+import chat.schildi.revenge.model.DraftRepo
 import chat.schildi.revenge.util.ExternalViewCache
 import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.context
@@ -80,6 +81,7 @@ class MainCommand : CliktCommand("schildi-revenge") {
         SingleInstance.ensureSingleInstanceOrExit(
             openExistingInstance = initialCommand == null && !startInTray,
         )
+        DraftRepo.startPersistence()
         ExternalViewCache.clearAsync(ScCoroutines.scope(Dispatchers.IO, "ExternalViewCache"))
         ComposeApp.main(startInTray, initialCommand)
     }

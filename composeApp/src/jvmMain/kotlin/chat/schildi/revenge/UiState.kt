@@ -13,6 +13,7 @@ import chat.schildi.revenge.actions.AbstractGlobalAppMessage
 import chat.schildi.revenge.actions.GlobalAppMessage
 import chat.schildi.revenge.actions.platformGlobalContext
 import chat.schildi.revenge.config.ConfigWatchers
+import chat.schildi.revenge.model.DraftRepo
 import chat.schildi.revenge.model.LoadCheckPoint
 import chat.schildi.revenge.model.LoadStateHolder
 import chat.schildi.revenge.model.RevengeRoomListDataSource
@@ -415,6 +416,7 @@ object UiState {
                 if (!ScCoroutines.awaitShutdownFinished(30_000L)) {
                     log.w("Timed out waiting for coroutines to finish")
                 }
+                DraftRepo.stopAndFlush()
                 log.i("Shutdown finished")
                 exitProcess(0)
             }

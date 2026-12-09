@@ -19,10 +19,8 @@ import java.io.File
 import java.io.IOException
 import java.nio.file.ClosedWatchServiceException
 import java.nio.file.FileSystems
-import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
-import java.nio.file.StandardCopyOption
 import java.nio.file.StandardWatchEventKinds
 import java.nio.file.WatchEvent
 import java.time.Instant
@@ -61,21 +59,7 @@ class JsonConfigWatcher<T : Any>(
         _config.value = value
         withContext(Dispatchers.IO) {
             try {
-                // Ensure directory exists
-                file.parentFile?.let { parent -> if (!parent.exists()) parent.mkdirs() }
-
-                // Serialize data
-                val data = json.encodeToString(serializer, value)
-
-                // Atomic replace
-                val tmp = File(file.parentFile, file.name + ".tmp")
-                tmp.writeText(data)
-                Files.move(
-                    tmp.toPath(),
-                    file.toPath(),
-                    StandardCopyOption.REPLACE_EXISTING,
-                    StandardCopyOption.ATOMIC_MOVE
-                )
+                file.writeTextAtomically(json.encodeToString(serializer, value))
             } catch (e: IOException) {
                 log.e("Failed to persist file", e)
             }

@@ -182,6 +182,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -1622,6 +1623,31 @@ class ConversationViewModel(
     }.filterNotNull()
 
     init {
+        draftKey?.let { key ->
+            viewModelScope.launch {
+                combine(
+                    composerState.map { (it as? DraftValue)?.inReplyTo as? InReplyTo.NotLoaded }.distinctUntilChanged(),
+                    activeTimeline,
+                ) { reply, timeline ->
+                    if (reply == null || timeline == null) null else reply to timeline
+                }.collectLatest { request ->
+                    val (reply, timeline) = request ?: return@collectLatest
+                    val preview = try {
+                        when (val details = timeline.loadReplyDetails(reply.eventId)) {
+                            is InReplyTo.Ready, is InReplyTo.Error -> details
+                            else -> InReplyTo.Error(reply.eventId, "Reply details unavailable")
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        log.w("Failed to load draft reply preview", e)
+                        InReplyTo.Error(reply.eventId, "Reply details unavailable")
+                    }
+                    DraftRepo.updateReplyPreview(key, reply, preview)
+                }
+            }
+        }
+
         baseRoom.onEach { room ->
             room?.subscribeToSync()
         }

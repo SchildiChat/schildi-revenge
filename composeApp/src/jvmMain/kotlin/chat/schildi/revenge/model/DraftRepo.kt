@@ -3,7 +3,10 @@ package chat.schildi.revenge.model
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.text.TextRange
 import chat.schildi.lib.preferences.ComposerFormat
+import chat.schildi.revenge.ScCoroutines
+import chat.schildi.revenge.config.ScAppDirs
 import chat.schildi.revenge.model.conversation.ConversationPermissions
+import chat.schildi.revenge.store.DebouncedFileBackedStore
 import co.touchlab.kermit.Logger
 import com.beeper.android.messageformat.composer.MatrixMarkdownTextFieldState
 import com.beeper.android.messageformat.markdown.MarkdownFeature
@@ -11,6 +14,7 @@ import com.beeper.android.messageformat.markdown.MatrixFormattedMessageDraft
 import com.beeper.android.messageformat.markdown.MatrixInlineEntity
 import com.beeper.android.messageformat.markdown.MatrixMarkdownContent
 import com.beeper.android.messageformat.markdown.MatrixMarkdownParser
+import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.core.ThreadId
@@ -27,19 +31,26 @@ import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.collections.immutable.toPersistentMap
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import java.io.File
+import kotlin.time.Duration.Companion.seconds
 
 data class DraftKey(
     val sessionId: SessionId,
@@ -47,6 +58,7 @@ data class DraftKey(
     val threadId: ThreadId?,
 )
 
+@Serializable
 enum class DraftType {
     TEXT,
     NOTICE,
@@ -143,7 +155,7 @@ sealed interface ComposerState {
 
 data class DraftAuxState(
     val type: DraftType = DraftType.TEXT,
-    val inReplyTo: InReplyTo.Ready? = null,
+    val inReplyTo: InReplyTo? = null,
     val editEventId: EventOrTransactionId? = null, // Only for DraftType.EDIT and DraftType.EDIT_CAPTION
     val initialBody: String = "", // For edits the original message content, else empty
     val attachment: Attachment? = null, // Mandatory for DraftType.ATTACHMENT, otherwise unused
@@ -168,7 +180,7 @@ data class DraftValue(
 ): ComposerState {
     val type: DraftType
         get() = auxState.type
-    val inReplyTo: InReplyTo.Ready?
+    val inReplyTo: InReplyTo?
         get() = auxState.inReplyTo
     val editEventId: EventOrTransactionId?
         get() = auxState.editEventId
@@ -251,11 +263,73 @@ data class DraftValue(
     }
 }
 
-// TODO may add some persistent storage to this one to survive restarts & crashes
 object DraftRepo {
     private val log = Logger.withTag("DraftRepo")
     private val drafts = MutableStateFlow<ImmutableMap<DraftKey, DraftStateWrapper>>(persistentMapOf())
     private val sendInProgress = MutableStateFlow<Set<DraftKey>>(emptySet())
+    private val persistenceScope = ScCoroutines.scope(Dispatchers.IO, "DraftPersistence")
+
+    private data class PersistableComposer(
+        val textFieldState: MatrixMarkdownTextFieldState,
+        val type: DraftType,
+        val replyTo: EventId?,
+    )
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val persistenceChanges = drafts.map { current ->
+        buildMap {
+            for ((key, draft) in current) {
+                val type = draft.auxState.type.persistedType() ?: continue
+                put(key, PersistableComposer(draft.textFieldState, type, draft.auxState.inReplyTo?.eventId))
+            }
+        }
+    }.distinctUntilChanged().flatMapLatest { current ->
+        if (current.isEmpty()) {
+            flowOf(Unit)
+        } else {
+            merge(*current.values.map { composer ->
+                snapshotFlow { composer.textFieldState.content }.map { Unit }
+            }.toTypedArray())
+        }
+    }
+
+    private val store by lazy {
+        DebouncedFileBackedStore(
+            file = File(ScAppDirs.getUserDataDir(), "drafts.json"),
+            serializer = ListSerializer(PersistedDraft.serializer()),
+            saveDelay = 5.seconds,
+            changes = persistenceChanges,
+            snapshot = {
+                snapshotFlow { drafts.value.mapNotNull { (key, draft) -> PersistedDraft.from(key, draft) } }.first()
+            },
+        )
+    }
+
+    fun startPersistence() {
+        store.start(persistenceScope) { records ->
+            val savedDrafts = records.orEmpty()
+                .filter { it.text.isNotBlank() && it.type.persistedType() == it.type }
+                .associate { it.key() to it.restore() }
+            withContext(Dispatchers.Main) {
+                drafts.update { current ->
+                    (savedDrafts + current.filter { (key, draft) ->
+                        key !in savedDrafts || !draft.snapshot().isEmpty()
+                    }).toPersistentMap()
+                }
+            }
+        }
+    }
+
+    internal suspend fun stopAndFlush() = store.stopAndFlush()
+
+    internal fun updateReplyPreview(draftKey: DraftKey, expected: InReplyTo.NotLoaded, preview: InReplyTo) {
+        if (preview.eventId != expected.eventId) return
+        drafts.update { current ->
+            val draft = current[draftKey] ?: return@update current
+            if (draft.auxState.inReplyTo !== expected) return@update current
+            (current + (draftKey to draft.copy(auxState = draft.auxState.copy(inReplyTo = preview)))).toPersistentMap()
+        }
+    }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val threadsWithDrafts = drafts.flatMapLatest {
