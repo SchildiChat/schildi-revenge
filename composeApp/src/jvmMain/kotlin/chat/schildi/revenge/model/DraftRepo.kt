@@ -3,6 +3,7 @@ package chat.schildi.revenge.model
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.text.TextRange
 import chat.schildi.lib.preferences.ComposerFormat
+import chat.schildi.revenge.GlobalActionsScope
 import chat.schildi.revenge.ScCoroutines
 import chat.schildi.revenge.config.ScAppDirs
 import chat.schildi.revenge.model.conversation.ConversationPermissions
@@ -44,6 +45,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -264,15 +266,21 @@ data class DraftValue(
 }
 
 object DraftRepo {
+    private data class RepoState(
+        val drafts: ImmutableMap<DraftKey, DraftStateWrapper> = persistentMapOf(),
+        val sending: Set<DraftKey> = emptySet(),
+    )
+
     private val log = Logger.withTag("DraftRepo")
-    private val drafts = MutableStateFlow<ImmutableMap<DraftKey, DraftStateWrapper>>(persistentMapOf())
-    private val sendInProgress = MutableStateFlow<Set<DraftKey>>(emptySet())
+    private val repoState = MutableStateFlow(RepoState())
+    private val drafts = repoState.map { it.drafts }.distinctUntilChanged()
     private val persistenceScope = ScCoroutines.scope(Dispatchers.IO, "DraftPersistence")
 
     private data class PersistableComposer(
         val textFieldState: MatrixMarkdownTextFieldState,
         val type: DraftType,
         val replyTo: EventId?,
+        val attachment: PersistedAttachment?,
     )
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -280,7 +288,15 @@ object DraftRepo {
         buildMap {
             for ((key, draft) in current) {
                 val type = draft.auxState.type.persistedType() ?: continue
-                put(key, PersistableComposer(draft.textFieldState, type, draft.auxState.inReplyTo?.eventId))
+                put(
+                    key,
+                    PersistableComposer(
+                        draft.textFieldState,
+                        type,
+                        draft.auxState.inReplyTo?.eventId,
+                        draft.auxState.attachment?.toPersistedAttachment(),
+                    ),
+                )
             }
         }
     }.distinctUntilChanged().flatMapLatest { current ->
@@ -300,7 +316,7 @@ object DraftRepo {
             saveDelay = 5.seconds,
             changes = persistenceChanges,
             snapshot = {
-                snapshotFlow { drafts.value.mapNotNull { (key, draft) -> PersistedDraft.from(key, draft) } }.first()
+                snapshotFlow { repoState.value.drafts.mapNotNull { (key, draft) -> PersistedDraft.from(key, draft) } }.first()
             },
         )
     }
@@ -308,13 +324,15 @@ object DraftRepo {
     fun startPersistence() {
         store.start(persistenceScope) { records ->
             val savedDrafts = records.orEmpty()
-                .filter { it.text.isNotBlank() && it.type.persistedType() == it.type }
-                .associate { it.key() to it.restore() }
+                .mapNotNull { record -> record.restore()?.let { record.key() to it } }
+                .toMap()
             withContext(Dispatchers.Main) {
-                drafts.update { current ->
-                    (savedDrafts + current.filter { (key, draft) ->
-                        key !in savedDrafts || !draft.snapshot().isEmpty()
-                    }).toPersistentMap()
+                repoState.update { current ->
+                    val restorable = savedDrafts - current.sending
+                    val merged = restorable + current.drafts.filter { (key, draft) ->
+                        key !in restorable || !draft.snapshot().isEmpty()
+                    }
+                    current.copy(drafts = merged.toPersistentMap())
                 }
             }
         }
@@ -324,10 +342,11 @@ object DraftRepo {
 
     internal fun updateReplyPreview(draftKey: DraftKey, expected: InReplyTo.NotLoaded, preview: InReplyTo) {
         if (preview.eventId != expected.eventId) return
-        drafts.update { current ->
-            val draft = current[draftKey] ?: return@update current
+        repoState.update { current ->
+            val draft = current.drafts[draftKey] ?: return@update current
             if (draft.auxState.inReplyTo !== expected) return@update current
-            (current + (draftKey to draft.copy(auxState = draft.auxState.copy(inReplyTo = preview)))).toPersistentMap()
+            val updated = draft.copy(auxState = draft.auxState.copy(inReplyTo = preview))
+            current.copy(drafts = (current.drafts + (draftKey to updated)).toPersistentMap())
         }
     }
 
@@ -346,86 +365,89 @@ object DraftRepo {
 
     fun tryBeginSend(draftKey: DraftKey): Boolean {
         while (true) {
-            val current = sendInProgress.value
-            if (draftKey in current) return false
-            if (sendInProgress.compareAndSet(current, current + draftKey)) return true
+            val current = repoState.value
+            if (draftKey in current.sending) return false
+            if (repoState.compareAndSet(current, current.copy(sending = current.sending + draftKey))) return true
         }
     }
 
     fun clearSendInProgress(draftKey: DraftKey) {
-        sendInProgress.update { it - draftKey }
+        repoState.update { it.copy(sending = it.sending - draftKey) }
     }
 
     fun update(draftKey: DraftKey, draftState: DraftAuxState) {
-        val newValue = draftState.sanitized()
-        drafts.update {
-            if (sendInProgress.value.contains(draftKey)) {
-                log.i { "Drop composer update while send is in progress" }
-                return@update it
-            }
-            val updated = it[draftKey]?.copy(auxState = newValue) ?: DraftStateWrapper(auxState = newValue)
-            (it + (draftKey to updated)).toPersistentMap()
-        }
+        update(draftKey) { draftState }
     }
 
     fun update(
         draftKey: DraftKey,
         transform: (DraftAuxState) -> DraftAuxState,
-    ): Boolean {
-        var updated = false
-        drafts.update {
-            if (sendInProgress.value.contains(draftKey)) {
-                log.i { "Drop composer update while send is in progress" }
-                return@update it
-            }
-            val oldWrapper = it[draftKey]
-            val oldValue = oldWrapper?.auxState
-            val value = transform(oldValue ?: DraftAuxState()).sanitized()
-            updated = value != oldValue
-            val updatedState = oldWrapper?.copy(auxState = value) ?: DraftStateWrapper(auxState = value)
-            (it + (draftKey to updatedState)).toPersistentMap()
-        }
-        return updated
+    ): Boolean = mutateDraft(draftKey) { old ->
+        val auxState = transform(old?.auxState ?: DraftAuxState()).sanitized()
+        old?.copy(auxState = auxState) ?: DraftStateWrapper(auxState = auxState)
     }
 
     fun replace(
         draftKey: DraftKey,
         state: DraftStateWrapper,
+    ): Boolean = mutateDraft(draftKey) { state }
+
+    private fun mutateDraft(
+        draftKey: DraftKey,
+        transform: (DraftStateWrapper?) -> DraftStateWrapper,
     ): Boolean {
-        var updated = false
-        drafts.update { old ->
-            (old + (draftKey to state)).toPersistentMap().also { new ->
-                updated = old != new
+        while (true) {
+            val current = repoState.value
+            if (draftKey in current.sending) {
+                log.i { "Drop composer update while send is in progress" }
+                return false
+            }
+            val old = current.drafts[draftKey]
+            val new = transform(old)
+            if (old == new) return false
+            val updated = current.copy(drafts = (current.drafts + (draftKey to new)).toPersistentMap())
+            if (repoState.compareAndSet(current, updated)) {
+                val oldAttachment = old?.auxState?.attachment
+                if (oldAttachment != null && oldAttachment.isFileAppOwned &&
+                    oldAttachment.file.absoluteFile != new.auxState.attachment?.file?.absoluteFile
+                ) {
+                    GlobalActionsScope.launch {
+                        if (!oldAttachment.file.delete() && oldAttachment.file.exists()) {
+                            log.w("Failed to delete composer attachment ${oldAttachment.file.name}")
+                        }
+                        oldAttachment.file.parentFile?.delete()
+                    }
+                }
+                return true
             }
         }
-        return updated
     }
 
     fun deleteDraft(draftKey: DraftKey) {
-        drafts.update {
-            it.minus(draftKey).toPersistentMap()
+        repoState.update {
+            it.copy(drafts = (it.drafts - draftKey).toPersistentMap())
         }
     }
 
-    fun lookupDraft(draftKey: DraftKey?) = draftKey?.let { drafts.value[draftKey] }
+    fun lookupDraft(draftKey: DraftKey?) = draftKey?.let { repoState.value.drafts[it] }
 
-    fun isSendInProgress(draftKey: DraftKey) = sendInProgress.value.contains(draftKey)
+    fun isSendInProgress(draftKey: DraftKey) = draftKey in repoState.value.sending
 
     fun ensureDraftState(draftKey: DraftKey): DraftStateWrapper {
-        return drafts.updateAndGet {
-            if (draftKey in it) {
+        return repoState.updateAndGet {
+            if (draftKey in it.drafts) {
                 it
             } else {
-                (it + (draftKey to DraftStateWrapper())).toPersistentMap()
+                it.copy(drafts = (it.drafts + (draftKey to DraftStateWrapper())).toPersistentMap())
             }
-        }.getValue(draftKey)
+        }.drafts.getValue(draftKey)
     }
 
     fun followSendInProgress(draftKey: DraftKey?): Flow<Boolean> {
         return if (draftKey == null) {
             flowOf(false)
         } else {
-            sendInProgress.map { it.contains(draftKey) }
+            repoState.map { draftKey in it.sending }.distinctUntilChanged()
         }
     }
 

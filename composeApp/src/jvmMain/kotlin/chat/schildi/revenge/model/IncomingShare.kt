@@ -108,7 +108,7 @@ object IncomingShare {
                 }
         }
 
-        if (text != null) {
+        val updated = if (text != null) {
             DraftRepo.replace(
                 draftKey,
                 DraftStateWrapper(
@@ -129,6 +129,9 @@ object IncomingShare {
                     type = if (attachment == null) DraftType.TEXT else DraftType.ATTACHMENT,
                 )
             }
+        }
+        if (sharedFile?.isAppOwned == true && (attachment == null || !updated)) {
+            discardAppOwnedFile(sharedFile)
         }
     }
 }

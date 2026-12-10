@@ -1461,10 +1461,11 @@ class ConversationViewModel(
 
     override fun clearAttachment(): ActionResult {
         draftKey ?: return ActionResult.Inapplicable
-        var removedAttachment: Attachment? = null
-        DraftRepo.update(draftKey) {
-            removedAttachment = it.attachment
-            if (removedAttachment == null) {
+        if (DraftRepo.lookupDraft(draftKey)?.auxState?.attachment == null) {
+            return ActionResult.Inapplicable
+        }
+        return DraftRepo.update(draftKey) {
+            if (it.attachment == null) {
                 it
             } else {
                 it.copy(
@@ -1472,13 +1473,7 @@ class ConversationViewModel(
                     type = it.type.takeIf { it != DraftType.ATTACHMENT } ?: DraftType.TEXT,
                 )
             }
-        }
-        removedAttachment?.takeIf { it.isFileAppOwned }?.let { file ->
-            GlobalActionsScope.launch(Dispatchers.IO) {
-                file.deleteIfAppOwned()
-            }
-        }
-        return if (removedAttachment == null) ActionResult.Inapplicable else ActionResult.Success()
+        }.orActionInapplicable()
     }
 
     override fun clearComposer(clearHistory: Boolean): ActionResult {
@@ -1512,12 +1507,6 @@ class ConversationViewModel(
                     attachment.file.parentFile?.delete()
                 }
             }
-        }
-    }
-
-    private fun Attachment.deleteIfAppOwned() {
-        if (isFileAppOwned && file.parentFile?.deleteRecursively() == false) {
-            log.w("Failed to delete composer attachment ${file.absolutePath}")
         }
     }
 
@@ -2291,8 +2280,7 @@ class ConversationViewModel(
                 type = DraftType.ATTACHMENT,
                 editEventId = null,
             )
-        }
-        ActionResult.Success()
+        }.orActionInapplicable()
     }
 
     private fun ActionContext.jumpToMessage(

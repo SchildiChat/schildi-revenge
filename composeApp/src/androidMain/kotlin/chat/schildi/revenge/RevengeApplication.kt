@@ -9,7 +9,6 @@ import chat.schildi.revenge.notification.AndroidNotifier
 import chat.schildi.revenge.preferences.RevengePrefs
 import chat.schildi.revenge.push.AndroidPushRegistrationHandler
 import chat.schildi.revenge.util.ExternalViewCache
-import chat.schildi.revenge.util.filepicker.ComposerAttachmentCache
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.platformLogWriter
 import io.element.android.libraries.core.extensions.runCatchingExceptions
@@ -56,7 +55,6 @@ class RevengeApplication : Application() {
 
         val initScope = ScCoroutines.scope(Dispatchers.IO, "AppInit")
         DraftRepo.startPersistence()
-        ComposerAttachmentCache.clearAsync(initScope)
         ExternalViewCache.clearAsync(initScope)
         AndroidSyncOrchestrationAppStateProvider.start(this)
         initPlatform(
