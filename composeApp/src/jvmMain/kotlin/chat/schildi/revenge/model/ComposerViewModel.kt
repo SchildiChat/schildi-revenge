@@ -123,6 +123,7 @@ interface ComposerViewModel {
     val composerSuggestions: StateFlow<ComposerSuggestionsState>
     val composerRoomInfo: StateFlow<ComposerRoomInfo?>
     val roomMarkdownFeatures: StateFlow<Set<MarkdownFeature>>
+    val canPingRoom: StateFlow<Boolean>
     fun onComposerUpdate(auxState: DraftAuxState)
     fun toggleStickerMode()
     fun sendMessage(context: ActionContext): ActionResult

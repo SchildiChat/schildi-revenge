@@ -103,7 +103,6 @@ import chat.schildi.revenge.util.tryOrNull
 import co.touchlab.kermit.Logger
 import coil3.PlatformContext
 import com.beeper.android.messageformat.MatrixToLink
-import com.beeper.android.messageformat.markdown.MatrixInlineEntity
 import io.element.android.libraries.core.coroutine.childScope
 import io.element.android.libraries.core.extensions.flatMap
 import io.element.android.libraries.core.extensions.runCatchingExceptions
@@ -1300,15 +1299,13 @@ class KeyboardActionHandler(
         override fun copyToClipboard(
             content: String,
             description: ComposableStringHolder?,
-            formattedContent: FormattedClipboardMessage?,
-            composerEntities: List<MatrixInlineEntity>,
+            clipEntry: ClipEntry?,
             silent: Boolean,
         ) = this@KeyboardActionHandler.copyToClipboard(
             context = this,
             content = content,
             description = description,
-            formattedContent = formattedContent,
-            composerEntities = composerEntities,
+            clipEntry = clipEntry,
             silent = silent,
         )
         override fun viewInExternalApp(content: String, fileExtension: String) =
@@ -3263,15 +3260,12 @@ class KeyboardActionHandler(
         context: ActionContext,
         content: String,
         description: ComposableStringHolder?,
-        formattedContent: FormattedClipboardMessage? = null,
-        composerEntities: List<MatrixInlineEntity> = emptyList(),
+        clipEntry: ClipEntry? = null,
         silent: Boolean = false,
     ): ActionResult {
         val localClipboard = clipboard ?: return ActionResult.Failure("No clipboard found")
         return context.launchActionAsync("copyToClipboard", scope) {
-            localClipboard.setClipEntry(
-                platformTextClipEntry(content, formattedContent, composerEntities)
-            )
+            localClipboard.setClipEntry(clipEntry ?: platformTextClipEntry(content))
             if (!silent) {
                 publishMessage(
                     AppMessage(
@@ -3912,8 +3906,7 @@ interface ActionContext {
     fun copyToClipboard(
         content: String,
         description: ComposableStringHolder? = null,
-        formattedContent: FormattedClipboardMessage? = null,
-        composerEntities: List<MatrixInlineEntity> = emptyList(),
+        clipEntry: ClipEntry? = null,
         silent: Boolean = false,
     ): ActionResult
     fun viewInExternalApp(content: String, fileExtension: String = ".txt"): ActionResult

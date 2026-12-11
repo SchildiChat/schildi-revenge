@@ -1,10 +1,9 @@
 package chat.schildi.revenge.model
 
-import androidx.compose.ui.text.TextRange
 import co.touchlab.kermit.Logger
 import com.beeper.android.messageformat.composer.MatrixMarkdownTextFieldState
 import com.beeper.android.messageformat.markdown.MatrixInlineEntity
-import com.beeper.android.messageformat.markdown.validIn
+import com.beeper.android.messageformat.markdown.MatrixMarkdownContent
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
@@ -38,11 +37,7 @@ internal data class PersistedDraft(
             persistedType
         }
         return DraftStateWrapper(
-            textFieldState = MatrixMarkdownTextFieldState(
-                initialText = text,
-                initialSelection = TextRange(text.length),
-                initialEntities = entities.validIn(text),
-            ),
+            textFieldState = MatrixMarkdownTextFieldState(MatrixMarkdownContent(text, entities)),
             auxState = DraftAuxState(
                 type = restoredType,
                 inReplyTo = replyToEventId?.let { InReplyTo.NotLoaded(EventId(it)) },

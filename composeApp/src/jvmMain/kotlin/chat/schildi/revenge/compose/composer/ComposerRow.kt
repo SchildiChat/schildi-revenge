@@ -58,7 +58,7 @@ import chat.schildi.revenge.Dimens
 import chat.schildi.revenge.MessageFormatDefaults
 import chat.schildi.revenge.actions.FocusRole
 import chat.schildi.revenge.actions.currentActionContext
-import chat.schildi.revenge.actions.platformReceiveFormattedPaste
+import chat.schildi.revenge.actions.platformReceiveHtmlPaste
 import chat.schildi.revenge.compose.components.ScIconButton
 import chat.schildi.revenge.compose.components.WithTooltip
 import chat.schildi.revenge.compose.destination.conversation.event.message.ReplyContent
@@ -70,7 +70,7 @@ import chat.schildi.lib.preferences.toComposerFormatOrDefault
 import chat.schildi.revenge.compose.components.thenIf
 import chat.schildi.revenge.compose.destination.conversation.event.message.MessageRenderContext
 import chat.schildi.revenge.compose.destination.conversation.event.message.toInlineContent
-import chat.schildi.revenge.compose.util.pasteFormattedMessage
+import chat.schildi.revenge.compose.util.insertAtCursor
 import chat.schildi.revenge.matrixBodyDrawStyle
 import chat.schildi.revenge.matrixBodyFormatter
 import chat.schildi.revenge.model.ComposerRoomInfo
@@ -193,6 +193,7 @@ fun ComposerRow(
             val formatSetting = ScPrefs.PREFERRED_MESSAGE_FORMAT.value().toComposerFormatOrDefault()
             val format = draftState.formatOverride ?: formatSetting
             val markdownFeatures = viewModel.roomMarkdownFeatures.collectAsState().value
+            val canPingRoom = viewModel.canPingRoom.collectAsState().value
             if (ScPrefs.FORMATTED_COMPOSER_PREVIEW.value() && format != ComposerFormat.PLAIN) {
                 val content = formattedMessagePreview(draftState, format, markdownFeatures)
                 TextLikeMessageContent(
@@ -220,6 +221,8 @@ fun ComposerRow(
                 state = textFieldState,
                 features = if (format == ComposerFormat.MARKDOWN) markdownFeatures else emptySet(),
                 readOnly = isSendInProgress,
+                allowFormattedPaste = format == ComposerFormat.MARKDOWN,
+                allowPasteRoomMentions = canPingRoom,
                 modifier = Modifier
                     .weight(1f)
                     .background(MaterialTheme.colorScheme.surface, Dimens.Conversation.Composer.shape)
@@ -236,10 +239,8 @@ fun ComposerRow(
                     .onFocusChanged {
                         isFocused = it.isFocused
                     }
-                    .thenIf(!isSendInProgress && format != ComposerFormat.PLAIN) {
-                        platformReceiveFormattedPaste { clip ->
-                            textFieldState.pasteFormattedMessage(clip, format, markdownFeatures)
-                        }
+                    .thenIf(!isSendInProgress && format == ComposerFormat.HTML) {
+                        platformReceiveHtmlPaste(textFieldState::insertAtCursor)
                     },
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Sentences,
@@ -260,29 +261,29 @@ fun ComposerRow(
                 inlineContent = { result ->
                     result.toInlineContent(textStyle, textColor)
                 },
-            ) { content ->
-                Column(
-                    modifier = Modifier
-                        .heightIn(min = Dimens.Conversation.Composer.minHeight)
-                        .padding(Dimens.Conversation.Composer.innerPadding),
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    val cachedType = remember { mutableStateOf(draftState.type) }
-                    AnimatedVisibility(
-                        draftState.type.needsComposerLabel(),
-                        enter = expandVertically(Dimens.tween()) + fadeIn(Dimens.tween()),
-                        exit = shrinkVertically(Dimens.tween()) + fadeOut(Dimens.tween()),
+                decorator = { content ->
+                    Column(
+                        modifier = Modifier
+                            .heightIn(min = Dimens.Conversation.Composer.minHeight)
+                            .padding(Dimens.Conversation.Composer.innerPadding),
+                        verticalArrangement = Arrangement.Center,
                     ) {
-                        val effectiveType = draftState.type.takeIf { it.needsComposerLabel() } ?: cachedType.value
-                        SideEffect(effectiveType) {
-                            cachedType.value = effectiveType
+                        val cachedType = remember { mutableStateOf(draftState.type) }
+                        AnimatedVisibility(
+                            draftState.type.needsComposerLabel(),
+                            enter = expandVertically(Dimens.tween()) + fadeIn(Dimens.tween()),
+                            exit = shrinkVertically(Dimens.tween()) + fadeOut(Dimens.tween()),
+                        ) {
+                            val effectiveType = draftState.type.takeIf { it.needsComposerLabel() } ?: cachedType.value
+                            SideEffect(effectiveType) {
+                                cachedType.value = effectiveType
+                            }
+                            ComposerHint(effectiveType, draftState.customEventType, draftState.stateKey)
                         }
-                        ComposerHint(effectiveType, draftState.customEventType, draftState.stateKey)
+                        content()
                     }
-                    content()
-                }
-
-            }
+                },
+            )
             AnimatedVisibility(
                 draftState.type == DraftType.STICKER ||
                         draftState.type == DraftType.TEXT && composerInfo?.canSendStickers == true &&

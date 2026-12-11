@@ -32,7 +32,6 @@ import chat.schildi.revenge.actions.AppMessage
 import chat.schildi.revenge.actions.ConfirmActionAppMessage
 import chat.schildi.revenge.actions.FlatMergedKeyboardActionProvider
 import chat.schildi.revenge.actions.FocusRole
-import chat.schildi.revenge.actions.FormattedClipboardMessage
 import chat.schildi.revenge.actions.KeyboardActionProvider
 import chat.schildi.revenge.actions.RoomContextSuggestionsProvider
 import chat.schildi.revenge.actions.UserIdSuggestion
@@ -45,13 +44,12 @@ import chat.schildi.revenge.actions.orActionValidationError
 import chat.schildi.revenge.actions.platformHasUserFacingFilePaths
 import chat.schildi.revenge.actions.platformOpenFile
 import chat.schildi.revenge.actions.platformPersistDownload
+import chat.schildi.revenge.actions.readClipboardHtml
 import chat.schildi.revenge.actions.readClipboardText
 import chat.schildi.revenge.actions.toActionResult
 import chat.schildi.revenge.compose.destination.conversation.virtual.TimelineItemDebugLineInstance
 import chat.schildi.revenge.compose.search.SearchProvider
 import chat.schildi.revenge.compose.util.insertAtCursor
-import chat.schildi.revenge.compose.util.pasteFormattedMessage
-import chat.schildi.revenge.compose.util.selectedContent
 import chat.schildi.revenge.config.keybindings.Action
 import chat.schildi.revenge.config.keybindings.ActionArgumentPrimitive
 import chat.schildi.revenge.config.keybindings.KeyTrigger
@@ -110,7 +108,11 @@ import co.touchlab.kermit.Logger
 import com.beeper.android.messageformat.MatrixFormatInteractionState
 import com.beeper.android.messageformat.MatrixToLink
 import com.beeper.android.messageformat.composer.MatrixMarkdownTextFieldState
+import com.beeper.android.messageformat.composer.composerClipEntry
+import com.beeper.android.messageformat.composer.messageClipEntry
+import com.beeper.android.messageformat.composer.readComposerContent
 import com.beeper.android.messageformat.markdown.MarkdownFeature
+import com.beeper.android.messageformat.markdown.MatrixMarkdownContent
 import com.beeper.android.messageformat.markdown.MatrixMarkdownParser
 import io.element.android.features.messages.impl.timeline.EventFocusResult
 import io.element.android.features.messages.impl.timeline.ScTimelineController
@@ -1060,6 +1062,11 @@ class ConversationViewModel(
     override val roomMarkdownFeatures = roomFeatures.map { roomFeatures ->
         roomFeatures?.formatting?.toSupportedMarkdownFeatures() ?: MarkdownFeature.ALL
     }.stateIn(viewModelScope, SharingStarted.Eagerly, MarkdownFeature.ALL)
+    override val canPingRoom = combine(
+        roomFeatures.map { it?.formatting?.allowRoomMentions() ?: true },
+        roomPermissions.map { it?.canPingRoom ?: true },
+        Boolean::and,
+    ).stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
     // May consider to update these more live at some point... if we care
     private val recentEmojis = clientFlow.mapLatest { client ->
@@ -1072,11 +1079,7 @@ class ConversationViewModel(
     private val composerSuggestionsProvider = ComposerSuggestionsProvider(
         queryFlow = composerState,
         userIdSuggestionsProvider = this,
-        canPingRoomFlow = combine(
-            roomFeatures.map { it?.formatting?.allowRoomMentions() ?: true },
-            roomPermissions.map { it?.canPingRoom ?: true },
-            Boolean::and,
-        ),
+        canPingRoomFlow = canPingRoom,
         imagePackFlow = imagePacks,
         recentEmojiFlow = recentEmojis,
     )
@@ -1953,7 +1956,7 @@ class ConversationViewModel(
                     copyToClipboard(
                         selected.text,
                         Res.string.command_copy_name_message_content.toStringHolder(),
-                        composerEntities = selected.entities,
+                        clipEntry = composerClipEntry(selected),
                         silent = true,
                     )
                 }
@@ -1969,8 +1972,17 @@ class ConversationViewModel(
                         if (DraftRepo.isSendInProgress(draftKey)) return@launchActionAsync ActionResult.Inapplicable
                         val field = DraftRepo.ensureDraftState(draftKey).textFieldState
                         val format = draft.formatOverride ?: preferredComposerFormat.value
-                        if (!field.pasteFormattedMessage(clip, format, roomMarkdownFeatures.value)) {
-                            val text = clip.readClipboardText()?.takeUnless(String::isBlank)
+                        val formatted = if (format == ComposerFormat.MARKDOWN) {
+                            val parser = MatrixMarkdownParser(roomMarkdownFeatures.value, MessageFormatDefaults.composerParseStyle)
+                            clip.readComposerContent(parser, allowRoomMention = canPingRoom.value)?.takeIf { it.text.isNotEmpty() }
+                        } else {
+                            null
+                        }
+                        if (formatted != null) {
+                            field.insertContent(formatted)
+                        } else {
+                            val html = if (format == ComposerFormat.HTML) clip.readClipboardHtml() else null
+                            val text = html ?: clip.readClipboardText()?.takeUnless(String::isBlank)
                                 ?: return@launchActionAsync ActionResult.Inapplicable
                             field.insertAtCursor(text)
                         }
@@ -2639,17 +2651,11 @@ class ConversationViewModel(
 
                     Action.Event.CopyContent -> {
                         (event.content as? MessageContent)?.let { content ->
-                            val formatted = content.formattedBody()?.takeIf { it.format == MessageFormat.HTML }
-                                ?.let {
-                                    FormattedClipboardMessage(
-                                        html = it.body,
-                                        hasRoomMention = content.isRoomMention == true
-                                    )
-                                }
+                            val html = content.formattedBody()?.takeIf { it.format == MessageFormat.HTML }?.body
                             copyToClipboard(
                                 content.body,
                                 Res.string.command_copy_name_message_content.toStringHolder(),
-                                formatted
+                                clipEntry = messageClipEntry(content.body, html, roomMention = content.isRoomMention == true),
                             )
                         } ?: ActionResult.Inapplicable
                     }
@@ -3083,28 +3089,25 @@ class ConversationViewModel(
         hasRoomMention: Boolean,
         preferredFormat: ComposerFormat = preferredComposerFormat.value,
     ): DraftStateWrapper {
-        val (initialText, initialEntities) = when (preferredFormat) {
-            ComposerFormat.PLAIN -> Pair(body, emptyList())
-            ComposerFormat.MARKDOWN -> formattedBody?.takeIf { it.format == MessageFormat.HTML }?.let { formatted ->
-                MatrixMarkdownParser(
+        val html = formattedBody?.takeIf { it.format == MessageFormat.HTML }?.body
+        val initialContent = when (preferredFormat) {
+            ComposerFormat.PLAIN -> MatrixMarkdownContent(body)
+            ComposerFormat.MARKDOWN -> {
+                val parser = MatrixMarkdownParser(
                     roomMarkdownFeatures.value,
                     MessageFormatDefaults.composerParseStyle,
-                ).fromHtml(formatted.body, allowRoomMention = hasRoomMention).let {
-                    Pair(it.text, it.entities)
-                }
-            } ?: Pair(body, emptyList())
-            ComposerFormat.HTML -> Pair(formattedBody?.takeIf { it.format == MessageFormat.HTML }?.body ?: body, emptyList())
+                )
+                if (html != null) parser.fromHtml(html, allowRoomMention = hasRoomMention)
+                else parser.fromPlainText(body, allowRoomMention = hasRoomMention)
+            }
+            ComposerFormat.HTML -> MatrixMarkdownContent(html ?: body)
         }
         return DraftStateWrapper(
-            textFieldState = MatrixMarkdownTextFieldState(
-                initialText = initialText,
-                initialSelection = TextRange(initialText.length),
-                initialEntities = initialEntities,
-            ),
+            textFieldState = MatrixMarkdownTextFieldState(initialContent),
             auxState = DraftAuxState(
                 type = type,
                 editEventId = editEventId,
-                initialBody = initialText,
+                initialBody = initialContent.text,
             ),
         )
     }
