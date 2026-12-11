@@ -2,21 +2,17 @@ package chat.schildi.revenge.util.filepicker
 
 import android.net.Uri
 import android.provider.OpenableColumns
-import android.webkit.MimeTypeMap
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import chat.schildi.revenge.RevengeApplication
 import chat.schildi.revenge.WindowId
 import chat.schildi.revenge.androidWindowManager
-import chat.schildi.revenge.util.toSafeFilename
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import java.io.File
 import kotlin.coroutines.resume
-import kotlin.uuid.Uuid
 
 actual object FilePicker {
     actual suspend fun requestFilePicker(title: String, windowId: WindowId): Result<FilePickerResult?> {
@@ -52,58 +48,26 @@ actual object FilePicker {
             if (nameColumn >= 0 && cursor.moveToFirst()) cursor.getString(nameColumn) else null
         }
         val mimeType = resolver.getType(uri)
-        val filename = safeFilename(displayName, mimeType)
-        val importDir = ComposerAttachmentCache.createImportDir()
-        val destination = File(importDir, filename)
+        val file = ComposerAttachmentCache.createImportFile(mimeType, displayName)
 
         try {
             val input = resolver.openInputStream(uri)
                 ?: error("The selected document could not be opened")
             input.use { source ->
-                destination.outputStream().use(source::copyTo)
+                file.outputStream().use(source::copyTo)
             }
             Result.success(
                 FilePickerResult(
-                    file = destination,
+                    file = file,
                     mimeType = mimeType,
                     isAppOwned = true,
                 )
             )
         } catch (throwable: Throwable) {
-            importDir.deleteRecursively()
+            file.parentFile?.deleteRecursively()
             Result.failure(throwable)
         }
     }
-
-    private fun safeFilename(displayName: String?, mimeType: String?): String {
-        val candidate = displayName
-            ?.substringAfterLast('/')
-            ?.substringAfterLast('\\')
-            ?.takeIf(String::isNotEmpty)
-            ?.toSafeFilename(fallback = "attachment")
-            ?: "attachment"
-        val existingExtension = candidate.substringAfterLast('.', missingDelimiterValue = "")
-            .takeIf(String::isNotEmpty)
-        val inferredExtension = mimeType
-            ?.let(MimeTypeMap.getSingleton()::getExtensionFromMimeType)
-            ?.takeIf(String::isNotEmpty)
-        val extension = existingExtension ?: inferredExtension
-        val suffix = extension?.let { ".$it" }.orEmpty()
-        val stem = if (existingExtension == null) candidate else candidate.dropLast(existingExtension.length + 1)
-        return (stem + suffix).toSafeFilename(
-            fallback = "attachment$suffix",
-        )
-    }
-}
-
-private object ComposerAttachmentCache {
-    private val baseDir: File
-        get() = File(RevengeApplication.instance.cacheDir, "composerAttachments")
-
-    fun createImportDir(): File =
-        File(baseDir, Uuid.random().toString()).also {
-            check(it.mkdirs()) { "Failed to create composer attachment cache directory" }
-        }
 }
 
 internal class AndroidFilePickerLauncher(activity: ComponentActivity) {

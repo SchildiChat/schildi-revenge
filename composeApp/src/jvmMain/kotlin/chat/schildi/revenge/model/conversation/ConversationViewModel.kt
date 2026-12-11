@@ -37,13 +37,17 @@ import chat.schildi.revenge.actions.RoomContextSuggestionsProvider
 import chat.schildi.revenge.actions.UserIdSuggestion
 import chat.schildi.revenge.actions.UserIdSuggestionsProvider
 import chat.schildi.revenge.actions.execute
+import chat.schildi.revenge.actions.hasClipboardAttachment
 import chat.schildi.revenge.actions.launchActionAsync
 import chat.schildi.revenge.actions.mapActionResult
 import chat.schildi.revenge.actions.orActionInapplicable
 import chat.schildi.revenge.actions.orActionValidationError
+import chat.schildi.revenge.actions.platformGetClipboardEntry
 import chat.schildi.revenge.actions.platformHasUserFacingFilePaths
 import chat.schildi.revenge.actions.platformOpenFile
 import chat.schildi.revenge.actions.platformPersistDownload
+import chat.schildi.revenge.actions.readClipboardAttachment
+import chat.schildi.revenge.actions.readClipboardFiles
 import chat.schildi.revenge.actions.readClipboardHtml
 import chat.schildi.revenge.actions.readClipboardText
 import chat.schildi.revenge.actions.toActionResult
@@ -184,6 +188,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.async
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -1995,11 +2000,11 @@ class ConversationViewModel(
                     if (DraftRepo.isSendInProgress(draftKey) || composerState.value !is DraftValue) {
                         return@run ActionResult.Inapplicable
                     }
-                    val files = getFilesFromClipboard()
-                    if (files.isEmpty() || files.size > 1) {
-                        ActionResult.Inapplicable
-                    } else {
-                        launchActionAsync(
+                    val clip = platformGetClipboardEntry(platformContext)
+                    val files = clip?.readClipboardFiles().orEmpty()
+                    when {
+                        files.size > 1 -> ActionResult.Inapplicable
+                        files.size == 1 -> launchActionAsync(
                             "addAttachment",
                             viewModelScope,
                             Dispatchers.IO,
@@ -2007,6 +2012,21 @@ class ConversationViewModel(
                         ) {
                             loadAttachmentFileIntoComposer(files[0])
                         }
+                        clip != null && clip.hasClipboardAttachment() -> launchActionAsync(
+                            "addAttachment",
+                            viewModelScope,
+                            Dispatchers.IO,
+                            "addAttachment",
+                        ) {
+                            val attachment = clip.readClipboardAttachment()
+                                ?: return@launchActionAsync ActionResult.Inapplicable
+                            loadAttachmentFileIntoComposer(
+                                attachment.file,
+                                attachment.mimeType,
+                                isFileAppOwned = true,
+                            )
+                        }
+                        else -> ActionResult.Inapplicable
                     }
                 }
 
@@ -2258,21 +2278,16 @@ class ConversationViewModel(
         val selectedFile = fileResult.getOrNull()
         return@launchActionAsync try {
             if (selectedFile != null) {
-                val result = loadAttachmentFileIntoComposer(
+                loadAttachmentFileIntoComposer(
                     file = selectedFile.file,
                     mimeType = selectedFile.mimeType,
                     isFileAppOwned = selectedFile.isAppOwned,
                 )
-                if (result !is ActionResult.Success && selectedFile.isAppOwned) {
-                    selectedFile.file.parentFile?.deleteRecursively()
-                }
-                result
             } else {
                 log.d("Attachment selection cancelled")
                 ActionResult.Success()
             }
         } catch (t: Throwable) {
-            selectedFile?.takeIf { it.isAppOwned }?.file?.parentFile?.deleteRecursively()
             log.e("Failed to open native file picker", t)
             ActionResult.Failure("Failed to open native file picker")
         }
@@ -2282,17 +2297,28 @@ class ConversationViewModel(
         file: File,
         mimeType: String? = null,
         isFileAppOwned: Boolean = false,
-    ): ActionResult = withContext(Dispatchers.IO) {
-        draftKey ?: return@withContext ActionResult.Inapplicable
-        val attachment = buildAttachmentForFile(file, mimeType, isFileAppOwned)
-            ?: return@withContext ActionResult.Failure("File does not exist: ${file.absolutePath}")
-        DraftRepo.update(draftKey) {
-            it.copy(
-                attachment = attachment,
-                type = DraftType.ATTACHMENT,
-                editEventId = null,
-            )
-        }.orActionInapplicable()
+    ): ActionResult {
+        var attached = false
+        try {
+            return withContext(Dispatchers.IO) {
+                draftKey ?: return@withContext ActionResult.Inapplicable
+                val attachment = buildAttachmentForFile(file, mimeType, isFileAppOwned)
+                    ?: return@withContext ActionResult.Failure("File does not exist: ${file.absolutePath}")
+                ensureActive()
+                attached = DraftRepo.update(draftKey) {
+                    it.copy(
+                        attachment = attachment,
+                        type = DraftType.ATTACHMENT,
+                        editEventId = null,
+                    )
+                }
+                attached.orActionInapplicable()
+            }
+        } finally {
+            if (isFileAppOwned && !attached) {
+                file.parentFile?.deleteRecursively()
+            }
+        }
     }
 
     private fun ActionContext.jumpToMessage(

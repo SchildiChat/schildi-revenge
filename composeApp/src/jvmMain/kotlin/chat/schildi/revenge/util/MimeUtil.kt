@@ -46,6 +46,9 @@ object MimeUtil {
         "txt" to "text/plain",
         "json" to "application/json",
         "md" to "text/markdown",
+
+        // Documents
+        "pdf" to "application/pdf",
     )
 
     fun detectMimeType(file: File): String {
@@ -73,6 +76,11 @@ object MimeUtil {
 
         // 4) Final fallback
         return "application/octet-stream"
+    }
+
+    fun extensionForMime(mimeType: String): String? {
+        val normalized = mimeType.substringBefore(';').trim().lowercase()
+        return extensionToMime.entries.firstOrNull { it.value == normalized }?.key
     }
 
     fun classifyFromMime(mime: String): AttachmentKind = when {
