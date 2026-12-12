@@ -3,6 +3,9 @@ package chat.schildi.matrixsdk.urlpreview
 import chat.schildi.revenge.config.ScAppDirs
 import dev.zacsweers.metro.Inject
 import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.matrix.api.media.MediaSource
+import io.element.android.libraries.matrix.api.timeline.item.event.BundledUrlPreview
+import io.element.android.libraries.matrix.api.timeline.item.event.BundledUrlPreviewImage
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
@@ -37,7 +40,26 @@ data class UrlPreview(
     val imageWidth: Int? = null,
     @SerialName("og:image:height")
     val imageHeight: Int? = null,
+    @SerialName("og:image:type")
+    val imageType: String? = null,
 ) : UrlPreviewLookup
+
+fun UrlPreviewInfo.toBundledUrlPreview() = BundledUrlPreview(
+    matchedUrl = url,
+    url = url,
+    title = preview.title,
+    description = preview.description,
+    siteName = preview.siteName,
+    image = preview.imageUrl?.let { imageUrl ->
+        BundledUrlPreviewImage(
+            source = MediaSource(imageUrl),
+            size = null,
+            width = preview.imageWidth?.toLong(),
+            height = preview.imageHeight?.toLong(),
+            mimetype = preview.imageType,
+        )
+    }
+)
 
 @Serializable
 private data class UrlPreviewFileCache(

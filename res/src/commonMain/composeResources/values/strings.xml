@@ -660,9 +660,10 @@
     <string name="pref_category_moderation_safety">Moderation &amp; safety</string>
 
     <string name="pref_url_previews_title">Link previews</string>
-    <string name="pref_url_previews_summary">Query and render previews for links included in messages</string>
-    <string name="pref_url_previews_in_e2ee_rooms_title">Link previews in encrypted rooms</string>
-    <string name="pref_url_previews_in_e2ee_rooms_summary">Leak partial message content to your homeserver by also allowing link previews in encrypted rooms</string>
+    <string name="pref_request_url_previews_on_render_title">Fetch link previews on demand</string>
+    <string name="pref_request_url_previews_on_render_summary">Query and render previews for links included in messages, if the message source does not bundle any previews by itself</string>
+    <string name="pref_url_previews_in_e2ee_rooms_title">Fetch link previews in encrypted rooms</string>
+    <string name="pref_url_previews_in_e2ee_rooms_summary">Leak partial message content to your homeserver by also fetching link previews in encrypted rooms on demand</string>
     <string name="pref_url_previews_require_explicit_links_title">Require explicit links for previews</string>
     <string name="pref_url_previews_require_explicit_links_summary">Only query previews for links explicitly starting with "https://"</string>
 

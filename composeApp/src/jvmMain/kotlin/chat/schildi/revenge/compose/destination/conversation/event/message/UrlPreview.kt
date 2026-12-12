@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.max
 import chat.schildi.matrixsdk.urlpreview.UrlPreviewInfo
 import chat.schildi.matrixsdk.urlpreview.UrlPreviewStateProvider
 import chat.schildi.lib.preferences.ScPrefs
+import chat.schildi.matrixsdk.urlpreview.UrlPreviewStateHolder
+import chat.schildi.matrixsdk.urlpreview.toBundledUrlPreview
 import chat.schildi.revenge.preferences.value
 import chat.schildi.revenge.Dimens
 import chat.schildi.revenge.compose.components.thenIf
@@ -47,7 +49,7 @@ import coil3.compose.AsyncImagePainter
 import coil3.compose.SubcomposeAsyncImage
 import coil3.compose.SubcomposeAsyncImageContent
 import com.beeper.android.messageformat.MatrixBodyParseResult
-import io.element.android.libraries.matrix.api.media.MediaSource
+import io.element.android.libraries.matrix.api.timeline.item.event.BundledUrlPreview
 import io.element.android.libraries.matrixmedia.api.MediaRequestData
 import kotlin.math.max
 
@@ -61,9 +63,14 @@ private val blockedPreviewTitles = setOf(
 val LocalUrlPreviewStateProvider = staticCompositionLocalOf<UrlPreviewStateProvider?> { null }
 
 @Composable
-fun resolveUrlPreview(body: MatrixBodyParseResult): UrlPreviewInfo? {
+fun resolveUrlPreview(body: MatrixBodyParseResult, bundledPreviews: List<BundledUrlPreview>?): BundledUrlPreview? {
     if (LocalMessageRenderContext.current != MessageRenderContext.NORMAL) {
         return null
+    }
+    // Bundled url previews are always allowed, even if lookup is disabled, as it doesn't have
+    // the same privacy implications. Empty array indicates the message should not show any preview.
+    if (bundledPreviews != null) {
+        return bundledPreviews.firstOrNull()
     }
     // This will be null when url previews are disabled for this room
     val urlPreviewStateProvider = LocalUrlPreviewStateProvider.current ?: return null
@@ -75,12 +82,13 @@ fun resolveUrlPreview(body: MatrixBodyParseResult): UrlPreviewInfo? {
     }
     val preview = previewStateHolder.state.collectAsState().value ?: return null
     if (preview.title?.trim() in blockedPreviewTitles) return null
-    return UrlPreviewInfo(previewStateHolder.url, preview)
+    return UrlPreviewInfo(previewStateHolder.url, preview).toBundledUrlPreview()
 }
 
 @Composable
 fun UrlPreviewView(
-    urlPreviewInfo: UrlPreviewInfo,
+    urlPreview: BundledUrlPreview,
+    urlPreviewStateHolder: UrlPreviewStateHolder?,
     paddingValues: PaddingValues = PaddingValues(bottom = Dimens.Conversation.replyItemPadding),
     modifier: Modifier = Modifier,
     onLongCLick: (() -> Unit)? = null,
@@ -89,8 +97,6 @@ fun UrlPreviewView(
     if (LocalMessageRenderContext.current != MessageRenderContext.NORMAL) {
         return
     }
-    val urlPreview = urlPreviewInfo.preview
-    val previewStateProvider = LocalUrlPreviewStateProvider.current
     Column(
         modifier
             // Similar background design to InReplyToView
@@ -104,15 +110,15 @@ fun UrlPreviewView(
         val titleColumnHeight = remember { mutableIntStateOf(0) }
         val density = LocalDensity.current
         val textStyle = LocalMessageStyle.current.textStyle
-        val imageUrl = urlPreview.imageUrl?.takeIf { LocalMediaPolicy.current.allowLinkPreviewThumbnail() }
+        val image = urlPreview.image?.takeIf { LocalMediaPolicy.current.allowLinkPreviewThumbnail() }
         Row {
-            if (imageUrl != null) {
+            if (image != null) {
                 // Reserve the thumbnail area at its size from the start (aspect ratio when known),
                 // and re-fit it to the actual image once it has loaded, so the final result
                 // always matches the image (reported measures can be wrong).
                 val reservedSize = fitImageSize(
-                    urlPreview.imageWidth,
-                    urlPreview.imageHeight,
+                    image.width,
+                    image.height,
                     titleColumnHeight.intValue,
                     density,
                 )
@@ -125,23 +131,25 @@ fun UrlPreviewView(
                 SubcomposeAsyncImage(
                     modifier = Modifier.align(Alignment.Top),
                     imageLoader = imageLoader(),
-                    model = MediaRequestData(MediaSource(imageUrl), MediaRequestData.Kind.Content),
+                    model = MediaRequestData(image.source, MediaRequestData.Kind.Content),
                     transform = rememberAnimatedImageTransform(),
                     contentScale = ContentScale.Fit,
                     alignment = Alignment.Center,
                     contentDescription = null,
                 ) {
                     val state = painter.state.collectAsState().value
-                    LaunchedEffect(state, imageUrl, urlPreviewInfo.url, previewStateProvider) {
-                        if (state is AsyncImagePainter.State.Error) {
-                            previewStateProvider?.getStateHolder(urlPreviewInfo.url)?.onImageError(imageUrl)
+                    if (urlPreviewStateHolder != null) {
+                        LaunchedEffect(state, image.source, urlPreview.url) {
+                            if (state is AsyncImagePainter.State.Error) {
+                                urlPreviewStateHolder.onImageError(image.source.safeUrl)
+                            }
                         }
                     }
                     // Once the image has loaded, its actual measures win over the reserved size.
                     val loadedSize = if (state is AsyncImagePainter.State.Success) {
                         fitImageSize(
-                            painter.intrinsicSize.width.toInt(),
-                            painter.intrinsicSize.height.toInt(),
+                            painter.intrinsicSize.width.toLong(),
+                            painter.intrinsicSize.height.toLong(),
                             titleColumnHeight.intValue,
                             density,
                         )
@@ -207,7 +215,7 @@ fun UrlPreviewView(
                 maxLines = if (expanded) 50 else 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
-                    .thenIf(imageUrl != null || urlPreview.title != null || urlPreview.siteName != null) { padding(top = Dimens.Conversation.UrlPreview.descriptionTopPadding) }
+                    .thenIf(image != null || urlPreview.title != null || urlPreview.siteName != null) { padding(top = Dimens.Conversation.UrlPreview.descriptionTopPadding) }
                     .clip(Dimens.Conversation.UrlPreview.descriptionShape)
                     .combinedClickable(onLongClick = onLongCLick) { expanded = !expanded }
                     .padding(horizontal = Dimens.Conversation.UrlPreview.descriptionPaddingHorizontal),
@@ -217,8 +225,8 @@ fun UrlPreviewView(
 }
 
 private fun fitImageSize(
-    imageWidth: Int?,
-    imageHeight: Int?,
+    imageWidth: Long?,
+    imageHeight: Long?,
     titleColumnHeightPx: Int,
     density: Density,
 ): Size? {

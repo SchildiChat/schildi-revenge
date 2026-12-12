@@ -282,7 +282,7 @@
     <string name="command_not_found">%1$s não é um comando válido neste contexto</string>
     <string name="pref_theme_follow_system_summary">Escolher tema escuro ou claro baseado nas configurações do sistema</string>
     <string name="pref_disable_typing_notice_in_public_rooms_summary">Não compartilhar seu estado de digitação em salas públicas</string>
-    <string name="pref_url_previews_summary">Consultar e renderizar pré-visualizações para endereços incluídos em mensagens</string>
+    <string name="pref_request_url_previews_on_render_summary">Consultar e renderizar pré-visualizações para endereços incluídos em mensagens</string>
     <string name="pref_url_previews_require_explicit_links_summary">Apenas consultar pré-visualizações para endereços que comecem explicitamente com https://</string>
     <string name="profile_update_name_and_avatar">%1$s mudou seu avatar e nome (era %2$s)</string>
     <string name="profile_update_set_name_and_avatar">%1$s mudou seu avatar e definiu seu nome</string>

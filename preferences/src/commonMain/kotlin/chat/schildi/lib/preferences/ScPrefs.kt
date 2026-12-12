@@ -241,12 +241,12 @@ import shire.res.generated.resources.pref_url_previews_in_e2ee_rooms_summary
 import shire.res.generated.resources.pref_url_previews_in_e2ee_rooms_title
 import shire.res.generated.resources.pref_url_previews_require_explicit_links_summary
 import shire.res.generated.resources.pref_url_previews_require_explicit_links_title
-import shire.res.generated.resources.pref_url_previews_summary
+import shire.res.generated.resources.pref_request_url_previews_on_render_summary
+import shire.res.generated.resources.pref_request_url_previews_on_render_title
 import shire.res.generated.resources.pref_url_previews_title
 import shire.res.generated.resources.pref_view_hidden_events_summary
 import shire.res.generated.resources.pref_view_membership_events_in_public_rooms_summary
 import shire.res.generated.resources.pref_view_membership_events_in_public_rooms_title
-import shire.res.generated.resources.pseudo_space_joined
 import shire.res.generated.resources.pseudo_space_joined_long
 import shire.res.generated.resources.push_history_title
 
@@ -478,7 +478,7 @@ object ScPrefs {
     val FORMATTED_COMPOSER_PREVIEW = ScBoolPref("FORMATTED_COMPOSER_PREVIEW", false, Res.string.pref_formatted_composer_preview_title, Res.string.pref_formatted_composer_preview_summary)
     val COMPOSER_MAX_LINES = ScIntPref("COMPOSER_MAX_LINES", 30, Res.string.pref_composer_max_lines_title, Res.string.pref_composer_max_lines_summary, minValue = 1, maxValue = 100)
     val COMPOSER_MAX_LINES_UNFOCUSED = ScIntPref("COMPOSER_MAX_LINES_UNFOCUSED", 20, Res.string.pref_composer_max_lines_unfocused_title, Res.string.pref_composer_max_lines_unfocused_summary, minValue = 1, maxValue = 100)
-    val URL_PREVIEWS = ScBoolPref("URL_PREVIEWS", false, Res.string.pref_url_previews_title, Res.string.pref_url_previews_summary)
+    val URL_PREVIEWS = ScBoolPref("URL_PREVIEWS", false, Res.string.pref_request_url_previews_on_render_title, Res.string.pref_request_url_previews_on_render_summary)
     val URL_PREVIEWS_IN_E2EE_ROOMS = ScBoolPref("URL_PREVIEWS_IN_E2EE_ROOMS", false, Res.string.pref_url_previews_in_e2ee_rooms_title, Res.string.pref_url_previews_in_e2ee_rooms_summary, dependencies = URL_PREVIEWS.asDependencies(), disabledValue = false)
     val URL_PREVIEWS_REQUIRE_EXPLICIT_LINKS = ScBoolPref("URL_PREVIEWS_REQUIRE_EXPLICIT_LINKS", true, Res.string.pref_url_previews_require_explicit_links_title, Res.string.pref_url_previews_require_explicit_links_summary, dependencies = URL_PREVIEWS.asDependencies(), disabledValue = null)
     val FLOATING_DATE = ScBoolPref("FLOATING_DATE", true, Res.string.pref_floating_date_title, Res.string.pref_floating_date_summary)

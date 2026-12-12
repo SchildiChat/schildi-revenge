@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.min
 import chat.schildi.matrixsdk.urlpreview.UrlPreviewInfo
+import chat.schildi.matrixsdk.urlpreview.UrlPreviewStateHolder
 import chat.schildi.revenge.Dimens
 import chat.schildi.revenge.LocalMatrixBodyDrawStyle
 import chat.schildi.revenge.LocalMatrixBodyFormatter
@@ -63,6 +64,7 @@ import com.beeper.android.messageformat.rememberMatrixFormatInteractionState
 import com.beeper.android.messageformat.toInlineContent
 import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.api.timeline.item.EventThreadInfo
+import io.element.android.libraries.matrix.api.timeline.item.event.BundledUrlPreview
 import io.element.android.libraries.matrix.api.timeline.item.event.EmoteMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.InReplyTo
 import io.element.android.libraries.matrix.api.timeline.item.event.NoticeMessageType
@@ -101,7 +103,7 @@ fun TextLikeMessage(
         inReplyTo = inReplyTo,
         threadInfo = threadInfo,
         modifier = modifier.alpha(alpha),
-        urlPreview = resolveUrlPreview(text),
+        urlPreview = resolveUrlPreview(text, message.urlPreviews),
         allowBigEmojiOnly = allowBigEmojiOnly,
         outlined = message is EmoteMessageType,
         interactionState = interactionState ?: rememberMatrixFormatInteractionState(text),
@@ -116,7 +118,8 @@ fun TextLikeMessage(
     inReplyTo: InReplyTo?,
     threadInfo: EventThreadInfo?,
     modifier: Modifier = Modifier,
-    urlPreview: UrlPreviewInfo? = null,
+    urlPreview: BundledUrlPreview? = null,
+    urlPreviewStateHolder: UrlPreviewStateHolder? = null,
     allowBigEmojiOnly: Boolean = true,
     outlined: Boolean = false,
     textColor: Color = MaterialTheme.colorScheme.primary,
@@ -134,8 +137,10 @@ fun TextLikeMessage(
         inReplyTo?.let { ReplyContent(it, threadInfo) }
         urlPreview?.let {
             val keyHandler = LocalKeyboardActionHandler.current
-            UrlPreviewView(urlPreview) {
-                keyHandler.openLink(urlPreview.url)
+            UrlPreviewView(urlPreview, urlPreviewStateHolder) {
+                (urlPreview.url ?: urlPreview.matchedUrl)?.let { safeUrl ->
+                    keyHandler.openLink(safeUrl)
+                }
             }
         }
         // Text selection only allowed if it doesn't interfere with other longpress context menu handling

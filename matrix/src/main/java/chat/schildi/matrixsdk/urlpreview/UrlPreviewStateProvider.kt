@@ -96,6 +96,12 @@ class UrlPreviewStateProvider(
         }
     }
 
+    fun getStateHolderIfExists(url: String?): UrlPreviewStateHolder? {
+        url ?: return null
+        return stateHolders[url]
+    }
+
+
     fun clear() {
         Timber.tag("UrlPreviewState").d("Clear ${System.identityHashCode(this)}")
         scope.cancel("State holder cleared")

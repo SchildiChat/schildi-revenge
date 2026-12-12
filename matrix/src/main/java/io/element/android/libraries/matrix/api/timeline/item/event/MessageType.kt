@@ -24,6 +24,8 @@ sealed interface MessageType
 sealed interface TextLikeMessageType : MessageType { // SC
     val body: String
     val formatted: FormattedBody?
+    val urlPreviews: List<BundledUrlPreview>? // SC
+        get() = null
 }
 @Immutable
 sealed interface ImageLikeMessageType : MessageTypeWithAttachment { // SC
@@ -110,7 +112,8 @@ data class NoticeMessageType(
 
 data class TextMessageType(
     override val body: String,
-    override val formatted: FormattedBody?
+    override val formatted: FormattedBody?,
+    override val urlPreviews: List<BundledUrlPreview>? = null, // SC
 ) : TextLikeMessageType
 
 data class GalleryMessageType(

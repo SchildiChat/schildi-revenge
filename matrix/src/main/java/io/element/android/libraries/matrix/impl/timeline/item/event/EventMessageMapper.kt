@@ -100,7 +100,11 @@ class EventMessageMapper {
             NoticeMessageType(type.content.body, type.content.formatted?.map())
         }
         is RustMessageType.Text -> {
-            TextMessageType(type.content.body, type.content.formatted?.map())
+            TextMessageType(
+                type.content.body,
+                type.content.formatted?.map(),
+                urlPreviews = type.content.urlPreviews?.map { it.map() }, // SC
+            )
         }
         is RustMessageType.Emote -> {
             EmoteMessageType(type.content.body, type.content.formatted?.map())
