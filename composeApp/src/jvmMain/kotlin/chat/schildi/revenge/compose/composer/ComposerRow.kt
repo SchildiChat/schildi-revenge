@@ -131,6 +131,7 @@ fun ComposerRow(
     val suggestionsState = viewModel.composerSuggestions.collectAsState().value
     val composerInfo = viewModel.composerRoomInfo.collectAsState().value
     val isSendInProgress = viewModel.isSendInProgress.collectAsState().value
+    val isLoadingAttachment = viewModel.isLoadingAttachment.collectAsState().value
     Column(modifier) {
         ComposerSuggestions(
             suggestionsState,
@@ -150,9 +151,7 @@ fun ComposerRow(
                 }
             }
         }
-        draftState.attachment?.let { attachment ->
-            ComposerAttachment(attachment, viewModel::clearAttachment)
-        }
+        ComposerAttachment(draftState.attachment, isLoadingAttachment, viewModel::clearAttachment)
         val bodyValidationError = remember(draftState.rawBody) { draftState.bodyValidationError() }
         if (bodyValidationError != null) {
             Text(

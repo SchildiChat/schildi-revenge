@@ -221,16 +221,11 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.jetbrains.compose.resources.getString
 import shire.res.generated.resources.Res
 import shire.res.generated.resources.action_add_attachment
-import shire.res.generated.resources.action_leave
-import shire.res.generated.resources.action_leave_room_prompt
-import shire.res.generated.resources.action_leave_unnamed_room_prompt
 import shire.res.generated.resources.action_redact
 import shire.res.generated.resources.action_redact_event_by_sender_prompt
 import shire.res.generated.resources.action_redact_event_prompt
 import shire.res.generated.resources.action_redact_message_by_sender_prompt
 import shire.res.generated.resources.action_redact_message_prompt
-import shire.res.generated.resources.action_reject
-import shire.res.generated.resources.action_reject_room_invite_prompt
 import shire.res.generated.resources.action_report
 import shire.res.generated.resources.action_report_event_prompt
 import shire.res.generated.resources.command_copy_name_event_id
@@ -1048,6 +1043,9 @@ class ConversationViewModel(
     override val isSendInProgress = DraftRepo.followSendInProgress(draftKey)
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
+    override val isLoadingAttachment = DraftRepo.followIsLoadingAttachment(draftKey)
+        .stateIn(viewModelScope, SharingStarted.Lazily, false)
+
     override val textFieldState: StateFlow<MatrixMarkdownTextFieldState> = if (draftKey == null) {
         // Dummy
         flowOf(MatrixMarkdownTextFieldState())
@@ -1099,12 +1097,13 @@ class ConversationViewModel(
         scPreferencesStore.settingFlow(ScPrefs.MINIMAL_MODE),
         roomInfo,
         roomPermissions,
-    ) { state, force, minimalMode, info, permissions ->
+        isLoadingAttachment,
+    ) { state, force, minimalMode, info, permissions, loadingAttachment ->
         if (info?.successorRoom != null && permissions?.canSendMessages != true) {
             // We're already showing the room upgrade banner
             false
         } else {
-            force || !minimalMode || !state.isEmpty()
+            force || !minimalMode || !state.isEmpty() || loadingAttachment
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, forceShowComposer.value)
 
@@ -1525,12 +1524,7 @@ class ConversationViewModel(
             log.w("Failed to parse file uri: $path", e)
             return false
         }
-        return context.launchActionAsync(
-            "addAttachment",
-            viewModelScope,
-            Dispatchers.IO,
-            "addAttachment",
-        ) {
+        return context.addAttachmentAsync {
             loadAttachmentFileIntoComposer(file)
         } is ActionResult.Success
     }
@@ -2004,22 +1998,12 @@ class ConversationViewModel(
                     val files = clip?.readClipboardFiles().orEmpty()
                     when {
                         files.size > 1 -> ActionResult.Inapplicable
-                        files.size == 1 -> launchActionAsync(
-                            "addAttachment",
-                            viewModelScope,
-                            Dispatchers.IO,
-                            "addAttachment",
-                        ) {
+                        files.size == 1 -> addAttachmentAsync {
                             loadAttachmentFileIntoComposer(files[0])
                         }
-                        clip != null && clip.hasClipboardAttachment() -> launchActionAsync(
-                            "addAttachment",
-                            viewModelScope,
-                            Dispatchers.IO,
-                            "addAttachment",
-                        ) {
+                        clip != null && clip.hasClipboardAttachment() -> addAttachmentAsync {
                             val attachment = clip.readClipboardAttachment()
-                                ?: return@launchActionAsync ActionResult.Inapplicable
+                                ?: return@addAttachmentAsync ActionResult.Inapplicable
                             loadAttachmentFileIntoComposer(
                                 attachment.file,
                                 attachment.mimeType,
@@ -2205,6 +2189,29 @@ class ConversationViewModel(
         }
     }
 
+    private fun ActionContext.addAttachmentAsync(
+        actionName: String = "addAttachment",
+        appMessageId: String? = actionName,
+        block: suspend () -> ActionResult,
+    ): ActionResult {
+        draftKey ?: return ActionResult.Inapplicable
+        return launchActionAsync(
+            actionName = actionName,
+            scope = viewModelScope,
+            appMessageId = appMessageId,
+            context = Dispatchers.IO,
+        ) {
+            if (!DraftRepo.tryBeginLoadAttachmentAsync(draftKey)) {
+                return@launchActionAsync ActionResult.Inapplicable
+            }
+            try {
+                block()
+            } finally {
+                DraftRepo.clearLoadAttachmentInProgress(draftKey)
+            }
+        }
+    }
+
     private fun ActionContext.updateDraftAndFocus(transform: (DraftAuxState) -> DraftAuxState): ActionResult {
         draftKey ?: return ActionResult.Inapplicable
         forceShowComposer.value = true
@@ -2263,20 +2270,18 @@ class ConversationViewModel(
         return ActionResult.Success()
     }
 
-    override fun launchAttachmentPicker(context: ActionContext) = context.launchActionAsync(
+    override fun launchAttachmentPicker(context: ActionContext) = context.addAttachmentAsync(
         "attachmentPicker",
-        viewModelScope,
-        Dispatchers.IO
     ) {
         val fileResult = FilePicker.requestFilePicker(
             getString(Res.string.action_add_attachment),
             context.windowId,
         )
         if (fileResult.isFailure) {
-            return@launchActionAsync fileResult.toActionResult()
+            return@addAttachmentAsync fileResult.toActionResult()
         }
         val selectedFile = fileResult.getOrNull()
-        return@launchActionAsync try {
+        return@addAttachmentAsync try {
             if (selectedFile != null) {
                 loadAttachmentFileIntoComposer(
                     file = selectedFile.file,
@@ -2293,7 +2298,7 @@ class ConversationViewModel(
         }
     }
 
-    suspend fun loadAttachmentFileIntoComposer(
+    private suspend fun loadAttachmentFileIntoComposer(
         file: File,
         mimeType: String? = null,
         isFileAppOwned: Boolean = false,

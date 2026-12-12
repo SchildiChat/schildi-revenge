@@ -269,6 +269,7 @@ object DraftRepo {
     private data class RepoState(
         val drafts: ImmutableMap<DraftKey, DraftStateWrapper> = persistentMapOf(),
         val sending: Set<DraftKey> = emptySet(),
+        val loadingAttachment: Set<DraftKey> = emptySet(),
     )
 
     private val log = Logger.withTag("DraftRepo")
@@ -375,6 +376,18 @@ object DraftRepo {
         repoState.update { it.copy(sending = it.sending - draftKey) }
     }
 
+    fun tryBeginLoadAttachmentAsync(draftKey: DraftKey): Boolean {
+        while (true) {
+            val current = repoState.value
+            if (draftKey in current.loadingAttachment) return false
+            if (repoState.compareAndSet(current, current.copy(loadingAttachment = current.loadingAttachment + draftKey))) return true
+        }
+    }
+
+    fun clearLoadAttachmentInProgress(draftKey: DraftKey) {
+        repoState.update { it.copy(loadingAttachment = it.loadingAttachment - draftKey) }
+    }
+
     fun update(draftKey: DraftKey, draftState: DraftAuxState) {
         update(draftKey) { draftState }
     }
@@ -450,6 +463,15 @@ object DraftRepo {
             repoState.map { draftKey in it.sending }.distinctUntilChanged()
         }
     }
+
+    fun followIsLoadingAttachment(draftKey: DraftKey?): Flow<Boolean> {
+        return if (draftKey == null) {
+            flowOf(false)
+        } else {
+            repoState.map { draftKey in it.loadingAttachment }.distinctUntilChanged()
+        }
+    }
+
 
     fun followComposerTextFieldState(draftKey: DraftKey): Flow<MatrixMarkdownTextFieldState> = drafts.map {
         it[draftKey]?.textFieldState ?: ensureDraftState(draftKey).textFieldState

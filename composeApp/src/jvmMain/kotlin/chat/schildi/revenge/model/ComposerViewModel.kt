@@ -120,6 +120,7 @@ interface ComposerViewModel {
     val composerState: StateFlow<ComposerState>
     val textFieldState: StateFlow<MatrixMarkdownTextFieldState>
     val isSendInProgress: StateFlow<Boolean>
+    val isLoadingAttachment: StateFlow<Boolean>
     val composerSuggestions: StateFlow<ComposerSuggestionsState>
     val composerRoomInfo: StateFlow<ComposerRoomInfo?>
     val roomMarkdownFeatures: StateFlow<Set<MarkdownFeature>>
