@@ -1,5 +1,6 @@
 package chat.schildi.revenge.model
 
+import chat.schildi.revenge.util.MimeUtil.AttachmentKind
 import co.touchlab.kermit.Logger
 import com.beeper.android.messageformat.composer.MatrixMarkdownTextFieldState
 import com.beeper.android.messageformat.markdown.MatrixInlineEntity
@@ -11,8 +12,10 @@ import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.matrix.api.timeline.item.event.InReplyTo
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import java.io.File
+import kotlinx.serialization.json.decodeFromJsonElement
 
 @Serializable
 internal data class PersistedDraft(
@@ -73,18 +76,34 @@ internal fun DraftType.persistedType(): DraftType? = when (this) {
     else -> null
 }
 
+private val attachmentInfoJson = Json { explicitNulls = false }
+
 @Serializable
 internal data class PersistedAttachment(
-    val path: String,
+    val source: DraftAttachmentSource,
+    val kind: AttachmentKind,
     val mimeType: String? = null,
-    val info: JsonObject? = null,
+    val info: JsonElement? = null,
     val isAppOwned: Boolean = false,
 ) {
     suspend fun restore(): Attachment? {
         try {
-            val file = File(path)
-            if (!file.isAbsolute || !file.isFile) return null
-            return buildAttachmentForFile(file, mimeType, isAppOwned)
+            return when (source) {
+                is DraftAttachmentSource.Local -> {
+                    val file = source.file
+                    if (!file.isAbsolute || !file.isFile) return null
+                    buildAttachmentForFile(file, mimeType, isAppOwned)
+                }
+                is DraftAttachmentSource.Remote -> {
+                    val metadata = info ?: JsonObject(emptyMap())
+                    when (kind) {
+                        AttachmentKind.AUDIO -> Attachment.Audio(source, attachmentInfoJson.decodeFromJsonElement(metadata))
+                        AttachmentKind.OTHER -> Attachment.Generic(source, attachmentInfoJson.decodeFromJsonElement(metadata))
+                        AttachmentKind.IMAGE -> Attachment.Image(source, null, attachmentInfoJson.decodeFromJsonElement(metadata))
+                        AttachmentKind.VIDEO -> Attachment.Video(source, null, attachmentInfoJson.decodeFromJsonElement(metadata))
+                    }
+                }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -95,12 +114,19 @@ internal data class PersistedAttachment(
 }
 
 internal fun Attachment.toPersistedAttachment() = PersistedAttachment(
-    path = file.absolutePath,
+    source = source,
     mimeType = when (this) {
         is Attachment.Audio -> audioInfo.mimetype
         is Attachment.Generic -> fileInfo.mimetype
         is Attachment.Image -> imageInfo.mimetype
         is Attachment.Video -> videoInfo.mimetype
     },
+    kind = when (this) {
+        is Attachment.Audio -> AttachmentKind.AUDIO
+        is Attachment.Generic -> AttachmentKind.OTHER
+        is Attachment.Image -> AttachmentKind.IMAGE
+        is Attachment.Video -> AttachmentKind.VIDEO
+    },
+    info = info.takeIf { source is DraftAttachmentSource.Remote },
     isAppOwned = isFileAppOwned,
 )

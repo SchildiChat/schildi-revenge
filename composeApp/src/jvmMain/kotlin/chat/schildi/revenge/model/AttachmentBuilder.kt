@@ -37,7 +37,7 @@ suspend fun buildAttachmentForFile(
             val measures = MediaInfoUtil.probeImage(file)
             val blurhash = MediaInfoUtil.generateImageBlurHash(file)
             Attachment.Image(
-                file = file,
+                source = DraftAttachmentSource.Local(file.absolutePath),
                 thumbnail = null, // TODO?
                 imageInfo = ImageInfo(
                     height = measures.height?.toLong(),
@@ -56,7 +56,7 @@ suspend fun buildAttachmentForFile(
             val blurhash = thumbnail?.let { MediaInfoUtil.generateImageBlurHash(it.thumbnail.data) }
             val thumbnailSize = thumbnail?.thumbnail?.data?.size?.toLong()
             Attachment.Video(
-                file = file,
+                source = DraftAttachmentSource.Local(file.absolutePath),
                 thumbnail = thumbnail?.thumbnail,
                 videoInfo = VideoInfo(
                     duration = thumbnail?.videoMeasures?.durationMs?.milliseconds,
@@ -81,7 +81,7 @@ suspend fun buildAttachmentForFile(
         MimeUtil.AttachmentKind.AUDIO -> {
             val measures = MediaInfoUtil.probeAudio(file)
             Attachment.Audio(
-                file,
+                source = DraftAttachmentSource.Local(file.absolutePath),
                 AudioInfo(
                     duration = measures.durationMs?.milliseconds,
                     size = fileSize,
@@ -92,7 +92,7 @@ suspend fun buildAttachmentForFile(
         }
         MimeUtil.AttachmentKind.OTHER -> {
             Attachment.Generic(
-                file,
+                source = DraftAttachmentSource.Local(file.absolutePath),
                 FileInfo(
                     mimetype = resolvedMimeType,
                     size = fileSize,

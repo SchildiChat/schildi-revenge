@@ -26,6 +26,7 @@ import io.element.android.libraries.matrix.api.room.location.AssetType
 import io.element.android.libraries.matrix.api.timeline.item.SendTarget
 import io.element.android.libraries.matrix.api.timeline.item.event.EventOrTransactionId
 import io.element.android.libraries.matrix.api.timeline.item.event.InReplyTo
+import io.element.android.libraries.matrix.api.timeline.item.event.MessageTypeWithAttachment
 import io.element.android.libraries.matrix.api.timeline.item.event.toEventOrTransactionId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -147,6 +148,12 @@ interface Timeline : AutoCloseable {
         body: String,
         htmlBody: String?,
         plaintext: Boolean = false,
+        intentionalMentions: List<IntentionalMention>,
+        inReplyToEventId: EventId?,
+    ): Result<Unit>
+
+    suspend fun sendRemoteAttachment( // SC
+        attachment: MessageTypeWithAttachment,
         intentionalMentions: List<IntentionalMention>,
         inReplyToEventId: EventId?,
     ): Result<Unit>

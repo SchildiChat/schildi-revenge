@@ -68,6 +68,7 @@ import chat.schildi.revenge.model.ComposerSuggestion
 import chat.schildi.revenge.model.ComposerSuggestionsProvider
 import chat.schildi.revenge.model.ComposerSuggestionsState
 import chat.schildi.revenge.model.ComposerViewModel
+import chat.schildi.revenge.model.DraftAttachmentSource
 import chat.schildi.revenge.model.DraftAuxState
 import chat.schildi.revenge.model.DraftKey
 import chat.schildi.revenge.model.DraftRepo
@@ -89,6 +90,7 @@ import chat.schildi.revenge.model.UserActionProvider
 import chat.schildi.revenge.model.asCheckpointLoadedOrPending
 import chat.schildi.revenge.model.buildAttachmentForFile
 import chat.schildi.revenge.model.canSendEmpty
+import chat.schildi.revenge.model.fileOrNull
 import chat.schildi.revenge.model.getCurrentCompletionEntity
 import chat.schildi.revenge.model.intentionalMentions
 import chat.schildi.revenge.model.platformOnMessageSent
@@ -1300,35 +1302,82 @@ class ConversationViewModel(
 
                         DraftType.ATTACHMENT -> {
                             val caption = text.body.takeIf { it.isNotBlank() }
+                            val attachment = draft.attachment
+                                ?: return@result Result.failure(IllegalStateException("No attachment attached"))
+                            val file = when (val source = attachment.source) {
+                                is DraftAttachmentSource.Local -> source.file
+                                is DraftAttachmentSource.Remote -> {
+                                    val media = source.mediaSource
+                                    val fileName = source.filename.orEmpty()
+                                    val formattedCaption = text.formattedBody?.let {
+                                        FormattedBody(MessageFormat.HTML, it)
+                                    }
+                                    val message = when (attachment) {
+                                        is Attachment.Audio -> AudioMessageType(
+                                            filename = fileName,
+                                            caption = caption,
+                                            formattedCaption = formattedCaption,
+                                            source = media,
+                                            info = attachment.audioInfo,
+                                        )
+                                        is Attachment.Generic -> FileMessageType(
+                                            filename = fileName,
+                                            caption = caption,
+                                            formattedCaption = formattedCaption,
+                                            source = media,
+                                            info = attachment.fileInfo,
+                                        )
+                                        is Attachment.Image -> ImageMessageType(
+                                            filename = fileName,
+                                            caption = caption,
+                                            formattedCaption = formattedCaption,
+                                            source = media,
+                                            info = attachment.imageInfo,
+                                        )
+                                        is Attachment.Video -> VideoMessageType(
+                                            filename = fileName,
+                                            caption = caption,
+                                            formattedCaption = formattedCaption,
+                                            source = media,
+                                            info = attachment.videoInfo,
+                                        )
+                                    }
+                                    return@result currentTimeline.sendRemoteAttachment(
+                                        attachment = message,
+                                        intentionalMentions = text.intentionalMentions,
+                                        inReplyToEventId = draft.inReplyTo?.eventId,
+                                    )
+                                }
+                            }
                             val formattedCaption = text.formattedBody
-                            when (val attachment = draft.attachment) {
+                            when (attachment) {
                                 is Attachment.Audio -> {
                                     currentTimeline.sendAudio(
-                                        file = attachment.file,
+                                        file = file,
                                         audioInfo = attachment.audioInfo,
                                         caption = caption,
                                         formattedCaption = formattedCaption,
                                         intentionalMentions = text.intentionalMentions,
                                         plaintext = shouldSendAsPlaintext,
                                         inReplyToEventId = draft.inReplyTo?.eventId,
-                                    ).scheduleAttachmentCleanup(attachment)
+                                    )
                                 }
 
                                 is Attachment.Generic -> {
                                     currentTimeline.sendFile(
-                                        file = attachment.file,
+                                        file = file,
                                         fileInfo = attachment.fileInfo,
                                         caption = caption,
                                         formattedCaption = formattedCaption,
                                         intentionalMentions = text.intentionalMentions,
                                         plaintext = shouldSendAsPlaintext,
                                         inReplyToEventId = draft.inReplyTo?.eventId,
-                                    ).scheduleAttachmentCleanup(attachment)
+                                    )
                                 }
 
                                 is Attachment.Image -> {
                                     currentTimeline.sendImage(
-                                        file = attachment.file,
+                                        file = file,
                                         thumbnailFile = null, // TODO?
                                         imageInfo = attachment.imageInfo,
                                         caption = caption,
@@ -1336,12 +1385,12 @@ class ConversationViewModel(
                                         intentionalMentions = text.intentionalMentions,
                                         plaintext = shouldSendAsPlaintext,
                                         inReplyToEventId = draft.inReplyTo?.eventId,
-                                    ).scheduleAttachmentCleanup(attachment)
+                                    )
                                 }
 
                                 is Attachment.Video -> {
                                     currentTimeline.sendVideoWithInMemoryThumbnail(
-                                        file = attachment.file,
+                                        file = file,
                                         thumbnail = attachment.thumbnail,
                                         videoInfo = attachment.videoInfo,
                                         caption = caption,
@@ -1349,11 +1398,9 @@ class ConversationViewModel(
                                         intentionalMentions = text.intentionalMentions,
                                         plaintext = shouldSendAsPlaintext,
                                         inReplyToEventId = draft.inReplyTo?.eventId,
-                                    ).scheduleAttachmentCleanup(attachment)
+                                    )
                                 }
-
-                                null -> Result.failure(IllegalStateException("No attachment attached"))
-                            }
+                            }.scheduleAttachmentCleanup(attachment)
                         }
 
                         DraftType.CUSTOM_EVENT -> {
@@ -1512,7 +1559,7 @@ class ConversationViewModel(
                 GlobalActionsScope.launch(Dispatchers.IO) {
                     uploadHandler.await()
                         .onFailure { log.w("Failed to upload attachment in $roomId", it) }
-                    attachment.file.parentFile?.delete()
+                    attachment.fileOrNull?.parentFile?.delete()
                 }
             }
         }

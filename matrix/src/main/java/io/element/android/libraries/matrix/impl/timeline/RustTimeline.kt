@@ -33,6 +33,8 @@ import io.element.android.libraries.matrix.api.timeline.TimelineException
 import io.element.android.libraries.matrix.api.timeline.item.SendTarget
 import io.element.android.libraries.matrix.api.timeline.item.event.EventOrTransactionId
 import io.element.android.libraries.matrix.api.timeline.item.event.InReplyTo
+import io.element.android.libraries.matrix.api.timeline.item.event.MessageTypeWithAttachment
+import io.element.android.libraries.matrix.api.timeline.item.event.StickerMessageType
 import io.element.android.libraries.matrix.impl.media.GalleryMediaUploadHandlerImpl
 import io.element.android.libraries.matrix.impl.media.MediaUploadHandlerImpl
 import io.element.android.libraries.matrix.impl.media.map
@@ -373,6 +375,32 @@ class RustTimeline(
                     inner.send(content)
                 } else {
                     inner.sendReply(content, inReplyToEventId.value)
+                }
+            }
+        }
+    }
+
+    override suspend fun sendRemoteAttachment( // SC
+        attachment: MessageTypeWithAttachment,
+        intentionalMentions: List<IntentionalMention>,
+        inReplyToEventId: EventId?,
+    ): Result<Unit> = withContext(dispatcher) {
+        if (attachment is StickerMessageType) {
+            return@withContext sendSticker(
+                body = attachment.bestDescription,
+                url = attachment.source.safeUrl,
+                info = attachment.info,
+                inReplyToEventId = inReplyToEventId,
+            )
+        }
+        runCatchingExceptions<Unit> {
+            attachment.remoteAttachmentContent().use { message ->
+                message.withMentions(intentionalMentions.mapMentions()).use { content ->
+                    if (inReplyToEventId == null) {
+                        inner.send(content)
+                    } else {
+                        inner.sendReply(content, inReplyToEventId.value)
+                    }
                 }
             }
         }

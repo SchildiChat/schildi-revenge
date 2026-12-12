@@ -38,6 +38,9 @@ import io.element.android.libraries.matrix.api.timeline.item.event.MessageTypeWi
 import io.element.android.libraries.matrix.api.timeline.item.event.StickerMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.VideoMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.VoiceMessageType
+import org.jetbrains.compose.resources.stringResource
+import shire.res.generated.resources.Res
+import shire.res.generated.resources.message_placeholder_file
 
 enum class FileMessageRenderType(val icon: ImageVector) {
     FILE(Icons.Default.AttachFile),
@@ -121,7 +124,7 @@ fun ColumnScope.FileMessageContent(
     type: FileMessageRenderType,
     messageMetadata: MessageMetadata?,
     interactionState: MatrixFormatInteractionState?,
-    filename: String,
+    filename: String?,
     onCaptionTextLayout: (TextLayoutResult?) -> Unit = {},
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Dimens.horizontalArrangement) {
@@ -133,7 +136,7 @@ fun ColumnScope.FileMessageContent(
                 .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
                 .padding(Dimens.Conversation.messageBubbleInnerPadding)
         )
-        val textContent = MatrixBodyParseResult(filename)
+        val textContent = MatrixBodyParseResult(filename ?: stringResource(Res.string.message_placeholder_file))
         TextLikeMessageContent(
             textContent,
             rememberMatrixFormatInteractionState(textContent),

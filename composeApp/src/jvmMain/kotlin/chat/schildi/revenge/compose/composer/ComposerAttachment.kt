@@ -23,7 +23,10 @@ import chat.schildi.revenge.compose.destination.conversation.event.message.FileM
 import chat.schildi.revenge.compose.destination.conversation.event.message.FileMessageRenderType
 import chat.schildi.revenge.compose.destination.conversation.event.message.ImageMessageContent
 import chat.schildi.revenge.compose.destination.conversation.event.message.VideoMessageContent
+import chat.schildi.revenge.compose.destination.conversation.event.message.VideoThumbnailRequestKind
 import chat.schildi.revenge.model.Attachment
+import chat.schildi.revenge.model.DraftAttachmentSource
+import io.element.android.libraries.matrixmedia.api.MediaRequestData
 import org.jetbrains.compose.resources.stringResource
 import shire.res.generated.resources.Res
 import shire.res.generated.resources.action_clear_attachment
@@ -83,7 +86,13 @@ fun ComposerAttachmentContent(
             is Attachment.Image -> {
                 ImageMessageContent(
                     eventId = null,
-                    model = attachment.file,
+                    model = when (val source = attachment.source) {
+                        is DraftAttachmentSource.Local -> source.file
+                        is DraftAttachmentSource.Remote -> MediaRequestData(
+                            source.mediaSource,
+                            MediaRequestData.Kind.Content,
+                        )
+                    },
                     minWidth = Dimens.Conversation.imageMinWidth,
                     minHeight = Dimens.Conversation.imageMinHeight,
                     maxWidth = Dimens.Conversation.imageMaxWidth,
@@ -94,7 +103,13 @@ fun ComposerAttachmentContent(
             is Attachment.Video -> {
                 VideoMessageContent(
                     eventId = null,
-                    model = attachment.thumbnail?.data ?: attachment.file,
+                    model = attachment.thumbnail?.data ?: when (val source = attachment.source) {
+                        is DraftAttachmentSource.Local -> source.file
+                        is DraftAttachmentSource.Remote -> MediaRequestData(
+                            attachment.videoInfo.thumbnailSource ?: source.mediaSource,
+                            VideoThumbnailRequestKind,
+                        )
+                    },
                     minWidth = Dimens.Conversation.imageMinWidth,
                     minHeight = Dimens.Conversation.imageMinHeight,
                     maxWidth = Dimens.Conversation.imageMaxWidth,
@@ -105,7 +120,7 @@ fun ComposerAttachmentContent(
             is Attachment.Audio -> {
                 FileMessageContent(
                     type = FileMessageRenderType.AUDIO,
-                    filename = attachment.file.name,
+                    filename = attachment.source.filename,
                     messageMetadata = null,
                     interactionState = null,
                 )
@@ -114,7 +129,7 @@ fun ComposerAttachmentContent(
             is Attachment.Generic -> {
                 FileMessageContent(
                     type = FileMessageRenderType.FILE,
-                    filename = attachment.file.name,
+                    filename = attachment.source.filename,
                     messageMetadata = null,
                     interactionState = null,
                 )

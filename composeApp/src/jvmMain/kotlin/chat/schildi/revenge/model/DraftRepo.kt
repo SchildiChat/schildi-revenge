@@ -23,6 +23,7 @@ import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.media.AudioInfo
 import io.element.android.libraries.matrix.api.media.FileInfo
 import io.element.android.libraries.matrix.api.media.ImageInfo
+import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.api.media.VideoInfo
 import io.element.android.libraries.matrix.api.room.IntentionalMention
 import io.element.android.libraries.matrix.api.timeline.InMemoryMediaThumbnail
@@ -47,8 +48,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.Transient
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -112,32 +115,57 @@ fun DraftType.sendsNewTimelineMessage() = when (this) {
     DraftType.CUSTOM_STATE_EVENT -> false
 }
 
+@Serializable
+sealed interface DraftAttachmentSource {
+    val filename: String?
+
+    @Serializable
+    @SerialName("local")
+    data class Local(
+        val path: String,
+    ) : DraftAttachmentSource {
+        @Transient
+        val file = File(path)
+        @Transient
+        override val filename: String = file.name
+    }
+
+    @Serializable
+    @SerialName("remote")
+    data class Remote(
+        val mediaSource: MediaSource,
+        override val filename: String?,
+    ) : DraftAttachmentSource
+}
+
+val Attachment.fileOrNull: File?
+    get() = (source as? DraftAttachmentSource.Local)?.file
 
 sealed interface Attachment {
-    val file: File
+    val source: DraftAttachmentSource
     val isFileAppOwned: Boolean
-    val info: JsonElement?
+    val info: JsonElement
 
     sealed interface VisualAttachment : Attachment {
         val thumbnail: InMemoryMediaThumbnail?
     }
 
     data class Audio(
-        override val file: File,
+        override val source: DraftAttachmentSource,
         val audioInfo: AudioInfo,
         override val isFileAppOwned: Boolean = false,
     ) : Attachment {
         override val info = Json.encodeToJsonElement(audioInfo)
     }
     data class Generic( // Not called "File" to make it less confusing with java File
-        override val file: File,
+        override val source: DraftAttachmentSource,
         val fileInfo: FileInfo,
         override val isFileAppOwned: Boolean = false,
     ) : Attachment {
         override val info = Json.encodeToJsonElement(fileInfo)
     }
     data class Image(
-        override val file: File,
+        override val source: DraftAttachmentSource,
         override val thumbnail: InMemoryMediaThumbnail?,
         val imageInfo: ImageInfo,
         override val isFileAppOwned: Boolean = false,
@@ -145,7 +173,7 @@ sealed interface Attachment {
         override val info = Json.encodeToJsonElement(imageInfo)
     }
     data class Video(
-        override val file: File,
+        override val source: DraftAttachmentSource,
         override val thumbnail: InMemoryMediaThumbnail?,
         val videoInfo: VideoInfo,
         override val isFileAppOwned: Boolean = false,
@@ -433,13 +461,15 @@ object DraftRepo {
             if (repoState.compareAndSet(current, updated)) {
                 val oldAttachment = old?.auxState?.attachment
                 if (oldAttachment != null && oldAttachment.isFileAppOwned &&
-                    oldAttachment.file.absoluteFile != new.auxState.attachment?.file?.absoluteFile
+                    oldAttachment.fileOrNull?.absoluteFile != new.auxState.attachment?.fileOrNull?.absoluteFile
                 ) {
-                    GlobalActionsScope.launch {
-                        if (!oldAttachment.file.delete() && oldAttachment.file.exists()) {
-                            log.w("Failed to delete composer attachment ${oldAttachment.file.name}")
+                    oldAttachment.fileOrNull?.let { file ->
+                        GlobalActionsScope.launch {
+                            if (!file.delete() && file.exists()) {
+                                log.w("Failed to delete composer attachment ${file.name}")
+                            }
+                            file.parentFile?.delete()
                         }
-                        oldAttachment.file.parentFile?.delete()
                     }
                 }
                 return true
