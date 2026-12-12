@@ -132,6 +132,7 @@
     <string name="action_mark_as_read_type_read_marker">Fully read marker</string>
     <string name="action_leave">Leave</string>
     <string name="action_reply">Reply</string>
+    <string name="action_forward">Forward</string>
     <string name="action_edit">Edit</string>
     <string name="action_react">React</string>
     <string name="action_vote">Vote</string>

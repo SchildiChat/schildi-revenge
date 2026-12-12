@@ -275,6 +275,7 @@ sealed interface Action {
         ComposeEdit,
         ComposeReply,
         ComposeReaction,
+        ForwardMessage(aliases = listOf("forward")),
         CopyContent,
         CopyFormattedBody,
         CopyEventSource,

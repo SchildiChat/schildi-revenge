@@ -81,6 +81,7 @@ import chat.schildi.revenge.config.keybindings.findAll
 import chat.schildi.revenge.config.keybindings.maxArgsSize
 import chat.schildi.revenge.config.keybindings.minArgsSize
 import chat.schildi.revenge.database.revengeDatabase
+import chat.schildi.revenge.model.DraftAttachmentSource
 import chat.schildi.revenge.model.IncomingShare
 import chat.schildi.revenge.model.SharedFile
 import chat.schildi.revenge.model.account.OAuthRepo
@@ -2619,7 +2620,15 @@ class KeyboardActionHandler(
             if (!file.exists()) {
                 return ActionResult.Failure("File does not exist: ${file.absolutePath}")
             }
-            IncomingShare.set(null, SharedFile(file))
+            IncomingShare.set(
+                null,
+                SharedFile.Local(
+                    DraftAttachmentSource.Local(
+                        file.absolutePath,
+                        isFileAppOwned = false,
+                    )
+                )
+            )
             UiState.openWindow(Destination.Inbox, false)
             return ActionResult.Success()
         }

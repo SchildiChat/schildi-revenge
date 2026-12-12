@@ -36,6 +36,7 @@ import chat.schildi.revenge.actions.LocalKeyboardActionHandler
 import chat.schildi.revenge.compose.WindowContent
 import chat.schildi.revenge.compose.components.rememberScaledDensity
 import chat.schildi.revenge.compose.media.LocalImageLoaderHolder
+import chat.schildi.revenge.model.DraftAttachmentSource
 import chat.schildi.revenge.model.DraftKey
 import chat.schildi.revenge.model.IncomingShare
 import chat.schildi.revenge.model.PendingShare
@@ -48,6 +49,7 @@ import chat.schildi.theme.scbMaterialColorScheme
 import chat.schildi.theme.scdMaterialColorScheme
 import chat.schildi.theme.sclMaterialColorScheme
 import co.touchlab.kermit.Logger
+import com.beeper.android.messageformat.markdown.MatrixMarkdownContent
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -244,7 +246,13 @@ class MainActivity : ComponentActivity() {
                     .onFailure { log.w("Failed to import shared file $uri", it) }
                     .getOrNull()
                     ?.let { result ->
-                        SharedFile(result.file, result.mimeType, result.isAppOwned)
+                        SharedFile.Local(
+                            DraftAttachmentSource.Local(
+                                result.file.absolutePath,
+                                isFileAppOwned = result.isAppOwned,
+                            ),
+                            mimeType = result.mimeType,
+                        )
                     }
             }
             if (texts.isEmpty() && file == null) return@launch
@@ -258,7 +266,7 @@ class MainActivity : ComponentActivity() {
                         destinationStateHolder,
                     ),
                     draftKey = DraftKey(targetConversation.sessionId, targetConversation.roomId, null),
-                    share = PendingShare(text, file),
+                    share = PendingShare(text?.let { MatrixMarkdownContent(it) }, file),
                 )
             } else {
                 IncomingShare.set(

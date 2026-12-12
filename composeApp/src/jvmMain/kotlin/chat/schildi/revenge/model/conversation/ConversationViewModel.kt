@@ -76,23 +76,28 @@ import chat.schildi.revenge.model.DraftStateWrapper
 import chat.schildi.revenge.model.DraftType
 import chat.schildi.revenge.model.DraftValue
 import chat.schildi.revenge.model.ImagePackProvider
+import chat.schildi.revenge.model.IncomingShare
 import chat.schildi.revenge.model.LoadCheckPoint
 import chat.schildi.revenge.model.LoadStateHolder
 import chat.schildi.revenge.model.MutualRoomsProvider
 import chat.schildi.revenge.model.PendingAction
 import chat.schildi.revenge.model.PendingActionState
 import chat.schildi.revenge.model.PendingGlobalActions
+import chat.schildi.revenge.model.PendingShare
 import chat.schildi.revenge.model.RoomActionProvider
 import chat.schildi.revenge.model.RoomFeatures.allowRoomMentions
 import chat.schildi.revenge.model.RoomFeatures.toSupportedMarkdownFeatures
+import chat.schildi.revenge.model.SharedFile
 import chat.schildi.revenge.model.ShowMediaPolicy
 import chat.schildi.revenge.model.UserActionProvider
 import chat.schildi.revenge.model.asCheckpointLoadedOrPending
 import chat.schildi.revenge.model.buildAttachmentForFile
+import chat.schildi.revenge.model.buildRemoteAttachmentForMessage
 import chat.schildi.revenge.model.canSendEmpty
 import chat.schildi.revenge.model.fileOrNull
 import chat.schildi.revenge.model.getCurrentCompletionEntity
 import chat.schildi.revenge.model.intentionalMentions
+import chat.schildi.revenge.model.isForwardable
 import chat.schildi.revenge.model.platformOnMessageSent
 import chat.schildi.revenge.model.sendsNewTimelineMessage
 import chat.schildi.revenge.model.shouldApplyMediaPolicy
@@ -2621,6 +2626,12 @@ class ConversationViewModel(
                 } else {
                     it
                 }
+            }.let {
+                if (event.eventId == null || (event.content as? MessageContent)?.type?.isForwardable() != true) {
+                    it - Action.Event.ForwardMessage
+                } else {
+                    it
+                }
             }
             override fun ensureActionType(action: Action) = action as? Action.Event
 
@@ -2724,6 +2735,40 @@ class ConversationViewModel(
                             )
                         }
                     } ?: ActionResult.Inapplicable
+
+                    Action.Event.ForwardMessage -> {
+                        val content = event.content as? MessageContent ?: return@run ActionResult.Inapplicable
+                        val share = when (val type = content.type) {
+                            is TextLikeMessageType -> PendingShare(
+                                textContent = formattedBodyToComposerContent(
+                                    body = type.body,
+                                    formattedBody = type.formatted,
+                                    hasRoomMention = content.isRoomMention == true,
+                                ),
+                                file = null,
+                            )
+                            is MessageTypeWithAttachment -> {
+                                // Cannot forward local attachments before sent, as we'll want to re-use the mxc
+                                event.eventId ?: return@run ActionResult.Inapplicable
+                                buildRemoteAttachmentForMessage(type)?.let { attachment ->
+                                    PendingShare(
+                                        textContent = type.caption?.takeIf { it.isNotBlank() }?.let { caption ->
+                                            formattedBodyToComposerContent(
+                                                body = caption,
+                                                formattedBody = type.formattedCaption,
+                                                hasRoomMention = content.isRoomMention == true,
+                                            )
+                                        },
+                                        file = SharedFile.Remote(attachment, sessionId),
+                                    )
+                                } ?: return@run ActionResult.Inapplicable
+                            }
+                            else -> return@run ActionResult.Inapplicable
+                        }
+                        IncomingShare.set(share)
+                        UiState.openWindow(Destination.Inbox, false)
+                        ActionResult.Success()
+                    }
 
                     Action.Event.CopyContent -> {
                         (event.content as? MessageContent)?.let { content ->
@@ -3157,16 +3202,19 @@ class ConversationViewModel(
         }
     }
 
-    fun createEditDraftState(
-        editEventId: EventOrTransactionId?,
+    /**
+     * Convert a [body] (and its [formattedBody], if any) into [MatrixMarkdownContent] in a way
+     * that matches the composer's current preferred format, so editing or forwarding a message
+     * preserves formatting and mentions.
+     */
+    private fun formattedBodyToComposerContent(
         body: String,
         formattedBody: FormattedBody?,
-        type: DraftType,
         hasRoomMention: Boolean,
         preferredFormat: ComposerFormat = preferredComposerFormat.value,
-    ): DraftStateWrapper {
+    ): MatrixMarkdownContent {
         val html = formattedBody?.takeIf { it.format == MessageFormat.HTML }?.body
-        val initialContent = when (preferredFormat) {
+        return when (preferredFormat) {
             ComposerFormat.PLAIN -> MatrixMarkdownContent(body)
             ComposerFormat.MARKDOWN -> {
                 val parser = MatrixMarkdownParser(
@@ -3178,6 +3226,17 @@ class ConversationViewModel(
             }
             ComposerFormat.HTML -> MatrixMarkdownContent(html ?: body)
         }
+    }
+
+    fun createEditDraftState(
+        editEventId: EventOrTransactionId?,
+        body: String,
+        formattedBody: FormattedBody?,
+        type: DraftType,
+        hasRoomMention: Boolean,
+        preferredFormat: ComposerFormat = preferredComposerFormat.value,
+    ): DraftStateWrapper {
+        val initialContent = formattedBodyToComposerContent(body, formattedBody, hasRoomMention, preferredFormat)
         return DraftStateWrapper(
             textFieldState = MatrixMarkdownTextFieldState(initialContent),
             auxState = DraftAuxState(

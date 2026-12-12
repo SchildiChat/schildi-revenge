@@ -123,6 +123,7 @@ sealed interface DraftAttachmentSource {
     @SerialName("local")
     data class Local(
         val path: String,
+        val isFileAppOwned: Boolean
     ) : DraftAttachmentSource {
         @Transient
         val file = File(path)
@@ -143,8 +144,10 @@ val Attachment.fileOrNull: File?
 
 sealed interface Attachment {
     val source: DraftAttachmentSource
-    val isFileAppOwned: Boolean
     val info: JsonElement
+
+    val isFileAppOwned: Boolean
+        get() = (source as? DraftAttachmentSource.Local)?.isFileAppOwned == true
 
     sealed interface VisualAttachment : Attachment {
         val thumbnail: InMemoryMediaThumbnail?
@@ -153,14 +156,12 @@ sealed interface Attachment {
     data class Audio(
         override val source: DraftAttachmentSource,
         val audioInfo: AudioInfo,
-        override val isFileAppOwned: Boolean = false,
     ) : Attachment {
         override val info = Json.encodeToJsonElement(audioInfo)
     }
     data class Generic( // Not called "File" to make it less confusing with java File
         override val source: DraftAttachmentSource,
         val fileInfo: FileInfo,
-        override val isFileAppOwned: Boolean = false,
     ) : Attachment {
         override val info = Json.encodeToJsonElement(fileInfo)
     }
@@ -168,7 +169,6 @@ sealed interface Attachment {
         override val source: DraftAttachmentSource,
         override val thumbnail: InMemoryMediaThumbnail?,
         val imageInfo: ImageInfo,
-        override val isFileAppOwned: Boolean = false,
     ) : VisualAttachment {
         override val info = Json.encodeToJsonElement(imageInfo)
     }
@@ -176,7 +176,6 @@ sealed interface Attachment {
         override val source: DraftAttachmentSource,
         override val thumbnail: InMemoryMediaThumbnail?,
         val videoInfo: VideoInfo,
-        override val isFileAppOwned: Boolean = false,
     ) : VisualAttachment {
         override val info = Json.encodeToJsonElement(videoInfo)
     }
