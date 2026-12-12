@@ -51,6 +51,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.encodeToJsonElement
 import java.io.File
 import kotlin.time.Duration.Companion.seconds
 
@@ -114,6 +116,7 @@ fun DraftType.sendsNewTimelineMessage() = when (this) {
 sealed interface Attachment {
     val file: File
     val isFileAppOwned: Boolean
+    val info: JsonElement?
 
     sealed interface VisualAttachment : Attachment {
         val thumbnail: InMemoryMediaThumbnail?
@@ -123,24 +126,32 @@ sealed interface Attachment {
         override val file: File,
         val audioInfo: AudioInfo,
         override val isFileAppOwned: Boolean = false,
-    ) : Attachment
-    data class Generic(
+    ) : Attachment {
+        override val info = Json.encodeToJsonElement(audioInfo)
+    }
+    data class Generic( // Not called "File" to make it less confusing with java File
         override val file: File,
         val fileInfo: FileInfo,
         override val isFileAppOwned: Boolean = false,
-    ) : Attachment // Not called "File" to make it less confusing with java File
+    ) : Attachment {
+        override val info = Json.encodeToJsonElement(fileInfo)
+    }
     data class Image(
         override val file: File,
         override val thumbnail: InMemoryMediaThumbnail?,
         val imageInfo: ImageInfo,
         override val isFileAppOwned: Boolean = false,
-    ) : VisualAttachment
+    ) : VisualAttachment {
+        override val info = Json.encodeToJsonElement(imageInfo)
+    }
     data class Video(
         override val file: File,
         override val thumbnail: InMemoryMediaThumbnail?,
         val videoInfo: VideoInfo,
         override val isFileAppOwned: Boolean = false,
-    ) : VisualAttachment
+    ) : VisualAttachment {
+        override val info = Json.encodeToJsonElement(videoInfo)
+    }
 }
 
 sealed interface ComposerState {

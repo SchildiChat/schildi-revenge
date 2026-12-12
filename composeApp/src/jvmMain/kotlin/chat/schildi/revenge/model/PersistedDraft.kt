@@ -11,6 +11,7 @@ import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.matrix.api.timeline.item.event.InReplyTo
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 import java.io.File
 
 @Serializable
@@ -22,13 +23,13 @@ internal data class PersistedDraft(
     val text: String,
     val entities: List<MatrixInlineEntity> = emptyList(),
     val replyToEventId: String? = null,
-    val attachment: PersistedAttachment? = null,
+    val attachments: List<PersistedAttachment> = emptyList(),
 ) {
     fun key() = DraftKey(SessionId(sessionId), RoomId(roomId), threadId?.let(::ThreadId))
 
     suspend fun restore(): DraftStateWrapper? {
         val persistedType = type.persistedType() ?: return null
-        val restoredAttachment = attachment?.takeIf { persistedType == DraftType.ATTACHMENT }
+        val restoredAttachment = attachments.firstOrNull()?.takeIf { persistedType == DraftType.ATTACHMENT }
             ?.restore()
         if (restoredAttachment == null && text.isBlank()) return null
         val restoredType = if (persistedType == DraftType.ATTACHMENT && restoredAttachment == null) {
@@ -61,7 +62,7 @@ internal data class PersistedDraft(
                 text = content.text,
                 entities = content.entities,
                 replyToEventId = draft.auxState.inReplyTo?.eventId?.value,
-                attachment = attachment,
+                attachments = listOfNotNull(attachment),
             )
         }
     }
@@ -76,6 +77,7 @@ internal fun DraftType.persistedType(): DraftType? = when (this) {
 internal data class PersistedAttachment(
     val path: String,
     val mimeType: String? = null,
+    val info: JsonObject? = null,
     val isAppOwned: Boolean = false,
 ) {
     suspend fun restore(): Attachment? {

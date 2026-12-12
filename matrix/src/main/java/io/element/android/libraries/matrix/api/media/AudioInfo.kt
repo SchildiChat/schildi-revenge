@@ -8,8 +8,10 @@
 
 package io.element.android.libraries.matrix.api.media
 
+import kotlinx.serialization.Serializable
 import kotlin.time.Duration
 
+@Serializable // SC
 data class AudioInfo(
     val duration: Duration?,
     val size: Long?,

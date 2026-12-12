@@ -11,8 +11,10 @@ package io.element.android.libraries.matrix.api.media
 import android.os.Parcelable
 import kotlinx.parcelize.IgnoredOnParcel
 import kotlinx.parcelize.Parcelize
+import kotlinx.serialization.Serializable
 
 @Parcelize
+@Serializable // SC
 data class MediaSource(
     /**
      * Url of the media.

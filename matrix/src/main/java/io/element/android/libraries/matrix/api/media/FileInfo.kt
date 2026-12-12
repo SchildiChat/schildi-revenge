@@ -8,6 +8,9 @@
 
 package io.element.android.libraries.matrix.api.media
 
+import kotlinx.serialization.Serializable
+
+@Serializable // SC
 data class FileInfo(
     val mimetype: String?,
     val size: Long?,
