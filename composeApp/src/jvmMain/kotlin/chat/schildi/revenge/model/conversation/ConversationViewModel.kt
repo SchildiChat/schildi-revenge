@@ -37,6 +37,7 @@ import chat.schildi.revenge.actions.RoomContextSuggestionsProvider
 import chat.schildi.revenge.actions.UserIdSuggestion
 import chat.schildi.revenge.actions.UserIdSuggestionsProvider
 import chat.schildi.revenge.actions.execute
+import chat.schildi.revenge.actions.ClipboardAttachment
 import chat.schildi.revenge.actions.hasClipboardAttachment
 import chat.schildi.revenge.actions.launchActionAsync
 import chat.schildi.revenge.actions.mapActionResult
@@ -2001,15 +2002,7 @@ class ConversationViewModel(
                         files.size == 1 -> addAttachmentAsync {
                             loadAttachmentFileIntoComposer(files[0])
                         }
-                        clip != null && clip.hasClipboardAttachment() -> addAttachmentAsync {
-                            val attachment = clip.readClipboardAttachment()
-                                ?: return@addAttachmentAsync ActionResult.Inapplicable
-                            loadAttachmentFileIntoComposer(
-                                attachment.file,
-                                attachment.mimeType,
-                                isFileAppOwned = true,
-                            )
-                        }
+                        clip != null && clip.hasClipboardAttachment() -> pasteAttachment(this, clip::readClipboardAttachment)
                         else -> ActionResult.Inapplicable
                     }
                 }
@@ -2268,6 +2261,11 @@ class ConversationViewModel(
         val nextSuggestion = state.suggestions.getOrNull(nextIndex)
         composerSuggestionsProvider.currentSelection.value = nextSuggestion
         return ActionResult.Success()
+    }
+
+    override fun pasteAttachment(context: ActionContext, read: () -> ClipboardAttachment?) = context.addAttachmentAsync {
+        val attachment = read() ?: return@addAttachmentAsync ActionResult.Inapplicable
+        loadAttachmentFileIntoComposer(attachment.file, attachment.mimeType, isFileAppOwned = true)
     }
 
     override fun launchAttachmentPicker(context: ActionContext) = context.addAttachmentAsync(

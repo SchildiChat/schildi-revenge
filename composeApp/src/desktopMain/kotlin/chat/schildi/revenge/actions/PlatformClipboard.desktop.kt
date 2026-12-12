@@ -80,4 +80,7 @@ internal actual fun ClipEntry.readClipboardAttachment(): ClipboardAttachment? {
 
 // Only key-binding-based support on desktop for now
 @Composable
-internal actual fun Modifier.platformReceiveHtmlPaste(onPaste: (String) -> Unit): Modifier = this
+internal actual fun Modifier.platformReceiveComposerContent(
+    onPasteHtml: ((String) -> Unit)?,
+    onAttachment: (read: () -> ClipboardAttachment?) -> Boolean,
+): Modifier = this

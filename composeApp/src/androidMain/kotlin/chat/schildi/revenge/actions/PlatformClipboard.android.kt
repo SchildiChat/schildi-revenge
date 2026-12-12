@@ -2,6 +2,7 @@ package chat.schildi.revenge.actions
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ContentResolver
 import android.provider.OpenableColumns
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.content.TransferableContent
@@ -68,10 +69,26 @@ internal actual fun ClipEntry.readClipboardAttachment(): ClipboardAttachment? {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal actual fun Modifier.platformReceiveHtmlPaste(onPaste: (String) -> Unit): Modifier =
+internal actual fun Modifier.platformReceiveComposerContent(
+    onPasteHtml: ((String) -> Unit)?,
+    onAttachment: (read: () -> ClipboardAttachment?) -> Boolean,
+): Modifier =
     contentReceiver { content ->
-        val html = content.takeIf { it.source == TransferableContent.Source.Clipboard }
-            ?.clipEntry?.readClipboardHtml() ?: return@contentReceiver content
-        onPaste(html)
-        null
+        val clip = content.clipEntry
+        when (content.source) {
+            TransferableContent.Source.Clipboard -> if (onPasteHtml != null) {
+                clip.readClipboardHtml()?.let {
+                    onPasteHtml(it)
+                    return@contentReceiver null
+                }
+            }
+            TransferableContent.Source.Keyboard -> Unit
+            else -> return@contentReceiver content
+        }
+        // The composer accepts a single attachment. Leave other clips to the text field.
+        if (clip.clipData.itemCount != 1 || clip.clipData.getItemAt(0).uri?.scheme != ContentResolver.SCHEME_CONTENT) {
+            return@contentReceiver content
+        }
+        val accepted = onAttachment { content.clipEntry.readClipboardAttachment() }
+        if (accepted) null else content
     }

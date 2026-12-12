@@ -17,7 +17,7 @@ internal expect fun platformGetClipboardEntry(context: PlatformContext): ClipEnt
  * Clipboard content that can be attached as a file, materialized into an app-owned
  * cache file. [mimeType] is null if the platform couldn't determine it.
  */
-internal data class ClipboardAttachment(
+data class ClipboardAttachment(
     val file: File,
     val mimeType: String?,
 )
@@ -37,4 +37,7 @@ internal expect fun ClipEntry.hasClipboardAttachment(): Boolean
 internal expect fun ClipEntry.readClipboardAttachment(): ClipboardAttachment?
 
 @Composable
-internal expect fun Modifier.platformReceiveHtmlPaste(onPaste: (String) -> Unit): Modifier
+internal expect fun Modifier.platformReceiveComposerContent(
+    onPasteHtml: ((String) -> Unit)?,
+    onAttachment: (read: () -> ClipboardAttachment?) -> Boolean,
+): Modifier

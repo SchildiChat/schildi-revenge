@@ -58,7 +58,8 @@ import chat.schildi.revenge.Dimens
 import chat.schildi.revenge.MessageFormatDefaults
 import chat.schildi.revenge.actions.FocusRole
 import chat.schildi.revenge.actions.currentActionContext
-import chat.schildi.revenge.actions.platformReceiveHtmlPaste
+import chat.schildi.revenge.actions.ActionResult
+import chat.schildi.revenge.actions.platformReceiveComposerContent
 import chat.schildi.revenge.compose.components.ScIconButton
 import chat.schildi.revenge.compose.components.WithTooltip
 import chat.schildi.revenge.compose.destination.conversation.event.message.ReplyContent
@@ -238,8 +239,13 @@ fun ComposerRow(
                     .onFocusChanged {
                         isFocused = it.isFocused
                     }
-                    .thenIf(!isSendInProgress && format == ComposerFormat.HTML) {
-                        platformReceiveHtmlPaste(textFieldState::insertAtCursor)
+                    .thenIf(!isSendInProgress) {
+                        platformReceiveComposerContent(
+                            onPasteHtml = if (format == ComposerFormat.HTML) textFieldState::insertAtCursor else null,
+                            onAttachment = { read ->
+                                !isLoadingAttachment && viewModel.pasteAttachment(actionContext, read) is ActionResult.Success
+                            },
+                        )
                     },
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Sentences,
