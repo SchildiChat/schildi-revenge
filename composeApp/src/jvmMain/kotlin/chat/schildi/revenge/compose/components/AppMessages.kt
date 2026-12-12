@@ -62,12 +62,11 @@ fun AppMessages(
                     horizontalArrangement = Dimens.horizontalArrangement,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    SelectionContainer {
+                    SelectionContainer(Modifier.weight(1f)) {
                         Text(
                             message.message.render(),
                             color = if (message.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                             style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.weight(1f),
                         )
                     }
                     // Decoration
