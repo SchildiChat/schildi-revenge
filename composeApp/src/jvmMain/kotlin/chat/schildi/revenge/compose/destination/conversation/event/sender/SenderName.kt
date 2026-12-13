@@ -12,8 +12,8 @@ import androidx.compose.ui.text.withStyle
 import chat.schildi.lib.preferences.ScPrefs
 import chat.schildi.revenge.compose.components.SelectionContainerUnlessTouch
 import chat.schildi.revenge.compose.components.WithTooltip
-import chat.schildi.revenge.preferences.value
-import chat.schildi.theme.scAvatarColorsFor
+import chat.schildi.theme.LocalMessageStyle
+import chat.schildi.theme.roundRobinColorForUser
 import chat.schildi.theme.scExposures
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.timeline.item.event.PerMessageProfile
@@ -58,9 +58,9 @@ fun SenderName(
         SelectionContainerUnlessTouch {
             Text(
                 text = renderedName,
-                color = when (ScPrefs.SENDER_NAME_COLORS.value()) {
-                    ScPrefs.SenderNameColorMode.USER.name -> scAvatarColorsFor(senderId.value).foreground
-                    else -> MaterialTheme.scExposures.accentColor
+                color = when (LocalMessageStyle.current.senderColorMode) {
+                    ScPrefs.SenderNameColorMode.ACCENT -> MaterialTheme.scExposures.accentColor
+                    ScPrefs.SenderNameColorMode.USER_ID_HASH -> roundRobinColorForUser(senderId).foreground
                 },
                 style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,

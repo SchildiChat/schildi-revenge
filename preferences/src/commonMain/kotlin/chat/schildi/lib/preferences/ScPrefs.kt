@@ -113,7 +113,6 @@ import shire.res.generated.resources.pref_send_typing_notice_summary
 import shire.res.generated.resources.pref_send_typing_notice_title
 import shire.res.generated.resources.pref_sender_name_colors_accent
 import shire.res.generated.resources.pref_sender_name_colors_title
-import shire.res.generated.resources.pref_sender_name_colors_user
 import shire.res.generated.resources.pref_show_dev_infos_summary
 import shire.res.generated.resources.pref_show_dev_infos_title
 import shire.res.generated.resources.pref_theme_follow_system_summary
@@ -246,6 +245,7 @@ import shire.res.generated.resources.pref_url_previews_require_explicit_links_su
 import shire.res.generated.resources.pref_url_previews_require_explicit_links_title
 import shire.res.generated.resources.pref_request_url_previews_on_render_summary
 import shire.res.generated.resources.pref_request_url_previews_on_render_title
+import shire.res.generated.resources.pref_sender_name_colors_user_id_hash
 import shire.res.generated.resources.pref_url_previews_title
 import shire.res.generated.resources.pref_view_hidden_events_summary
 import shire.res.generated.resources.pref_view_membership_events_in_public_rooms_summary
@@ -367,19 +367,6 @@ object ScPrefs {
     val INITIAL_WINDOW_HEIGHT = ScIntPref("INITIAL_WINDOW_HEIGHT", 1200, Res.string.pref_initial_window_height_title, Res.string.pref_initial_window_height_summary, minValue = 600, maxValue = 2160, supportedOnPlatform = scPrefPlatformSupport.desktopOnly)
     val HIDE_WINDOW_DECORATION = ScBoolPref("HIDE_WINDOW_DECORATION", false, Res.string.pref_hide_window_decoration_title, Res.string.pref_hide_window_decoration_summary, requiresWindowRecreation = true, supportedOnPlatform = scPrefPlatformSupport.desktopOnly)
     val ANIMATE_AVATARS = ScBoolPref("ANIMATE_AVATARS", false, Res.string.pref_animate_avatars_title, Res.string.pref_animate_avatars_summary)
-    enum class SenderNameColorMode {
-        ACCENT,
-        USER,
-    }
-    val SENDER_NAME_COLORS = ScStringListPref(
-        "SENDER_NAME_COLORS",
-        SenderNameColorMode.ACCENT.name,
-        persistentListOf(
-            ScListPrefEntry(SenderNameColorMode.ACCENT.name, Res.string.pref_sender_name_colors_accent.toStringHolder()),
-            ScListPrefEntry(SenderNameColorMode.USER.name, Res.string.pref_sender_name_colors_user.toStringHolder()),
-        ),
-        Res.string.pref_sender_name_colors_title,
-    )
     val BACKGROUND_ALPHA_LIGHT = ScFloatPref("BACKGROUND_ALPHA_LIGHT", 1f, Res.string.pref_window_transparency_title, Res.string.pref_window_transparency_summary, minValue = 0f, maxValue = 1f, dependencies = HIDE_WINDOW_DECORATION.asDependencies(), stepSize = 0.01f, stringFormat = "%.2f", supportedOnPlatform = scPrefPlatformSupport.desktopOnly)
     val BACKGROUND_ALPHA_DARK = ScFloatPref("BACKGROUND_ALPHA_DARK", 1f, Res.string.pref_window_transparency_title, Res.string.pref_window_transparency_summary, minValue = 0f, maxValue = 1f, dependencies = HIDE_WINDOW_DECORATION.asDependencies(), stepSize = 0.01f, stringFormat = "%.2f", supportedOnPlatform = scPrefPlatformSupport.desktopOnly)
     val THEME_FOLLOW_SYSTEM = ScBoolPref("THEME_FOLLOW_SYSTEM", true, Res.string.pref_theme_follow_system_title, Res.string.pref_theme_follow_system_summary)
@@ -501,6 +488,21 @@ object ScPrefs {
     val OPEN_AT_UNREAD = ScBoolPref("OPEN_AT_UNREAD", false, Res.string.pref_open_at_unread_title, Res.string.pref_open_at_unread_summary)
     val FORCE_OPEN_AT_UNREAD = ScBoolPref("FORCE_OPEN_AT_UNREAD", false, Res.string.pref_force_open_at_unread_title, Res.string.pref_force_open_at_unread_summary, dependencies = OPEN_AT_UNREAD.asDependencies())
     val SEND_JUMPS_TO_BOTTOM = ScBoolPref("SEND_JUMPS_TO_BOTTOM", true, Res.string.pref_send_jumps_to_bottom_title, Res.string.pref_send_jumps_to_bottom_summary)
+
+    enum class SenderNameColorMode {
+        ACCENT,
+        USER_ID_HASH,
+    }
+    val SENDER_NAME_COLORS = ScStringListPref(
+        "SENDER_NAME_COLORS",
+        SenderNameColorMode.ACCENT.name,
+        persistentListOf(
+            ScListPrefEntry(SenderNameColorMode.ACCENT.name, Res.string.pref_sender_name_colors_accent.toStringHolder()),
+            ScListPrefEntry(SenderNameColorMode.USER_ID_HASH.name, Res.string.pref_sender_name_colors_user_id_hash.toStringHolder()),
+        ),
+        Res.string.pref_sender_name_colors_title,
+    )
+
 
     enum class MessageSwipeAction {
         NONE,
@@ -641,7 +643,6 @@ object ScPrefs {
                 BLACK_THEME,
                 HIDE_WINDOW_DECORATION,
                 ANIMATE_AVATARS,
-                SENDER_NAME_COLORS,
                 ScPrefCategory("THEME_LIGHT", Res.string.pref_category_theme_light, null, listOf(
                     BACKGROUND_ALPHA_LIGHT,
                 )),
@@ -726,6 +727,7 @@ object ScPrefs {
                 HIDE_MESSAGE_AUTHENTICITY_WARNINGS_IN_BRIDGED_CHATS,
             )),
             ScPrefCategory("MESSAGE_APPEARANCE", Res.string.pref_category_message_appearance, null, listOf(
+                SENDER_NAME_COLORS,
                 MESSAGE_FONT_SIZE,
                 MESSAGE_MAX_WIDTH,
                 MESSAGE_OTHER_SIDE_MARGIN,

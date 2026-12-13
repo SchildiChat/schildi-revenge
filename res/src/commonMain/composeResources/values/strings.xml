@@ -495,8 +495,8 @@
     <string name="pref_animate_avatars_title">Animated avatars</string>
     <string name="pref_animate_avatars_summary">Allow animated images in avatars to animate constantly</string>
     <string name="pref_sender_name_colors_title">Sender name colors</string>
-    <string name="pref_sender_name_colors_accent">Accent color for everyone</string>
-    <string name="pref_sender_name_colors_user">Per-user color (matches avatar)</string>
+    <string name="pref_sender_name_colors_accent">Accent color</string>
+    <string name="pref_sender_name_colors_user_id_hash">Color by user ID</string>
     <string name="pref_window_transparency_title">Window alpha</string>
     <string name="pref_window_transparency_summary">Control the window transparency. Results may vary depending on your operating systems / window manager.</string>
     <string name="pref_category_theme_light">Light theme</string>
