@@ -93,8 +93,7 @@ fun SettingsScreen(
             val isSearching = if (rootViewModel == null) {
                 false
             } else {
-                LocalKeyboardActionHandler.current.searchQueryForDestination(rootViewModel)
-                    .collectAsState(null).value != null
+                LocalKeyboardActionHandler.current.searchQueryForDestination(rootViewModel) != null
             }
             PlatformBackHandler(enabled = hasDetails) {
                 destination.details.navigate(Destination.MultiPaneSettingsPlaceholder, NavigationPreference.REPLACE)

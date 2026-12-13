@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,8 +16,8 @@ import chat.schildi.revenge.Dimens
 import chat.schildi.revenge.actions.CommandSuggestionsState
 import chat.schildi.revenge.actions.InteractionAction
 import chat.schildi.revenge.actions.actionProvider
+import chat.schildi.revenge.compose.components.rememberLazyListStateKeyed
 import chat.schildi.revenge.compose.focus.keyFocusable
-import chat.schildi.revenge.util.tryOrNull
 import chat.schildi.theme.scExposures
 import kotlinx.collections.immutable.ImmutableList
 
@@ -72,7 +71,7 @@ fun <T>TextFieldSuggestions(
     modifier: Modifier = Modifier,
     entry: @Composable (T, Modifier) -> Unit,
 ) {
-    val state = androidx.compose.runtime.key(suggestions) { rememberLazyListState() }
+    val state = rememberLazyListStateKeyed(suggestions)
     LaunchedEffect(suggestions, currentSelection) {
         val index = suggestions.indexOf(currentSelection)
         if (index != -1) {

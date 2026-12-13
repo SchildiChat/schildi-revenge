@@ -497,7 +497,8 @@ class KeyboardActionHandler(
         it.asSearchMode()?.query ?: ""
     }
 
-    fun searchQueryForDestination(searchProvider: SearchProvider) = mode.map {
+    @Composable
+    fun searchQueryForDestination(searchProvider: SearchProvider) = mode.collectAsState().value.let {
         it.asSearchMode()?.takeIf { it.searchProvider == searchProvider }?.query
     }
 

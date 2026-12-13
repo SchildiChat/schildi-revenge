@@ -13,12 +13,10 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.TravelExplore
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -39,6 +37,7 @@ import chat.schildi.revenge.model.SpaceDiscoveryViewModel
 import chat.schildi.revenge.publishTitle
 import chat.schildi.revenge.viewModelKey
 import chat.schildi.resources.toStringHolder
+import chat.schildi.revenge.compose.components.rememberLazyListStateKeyed
 import io.element.android.libraries.matrix.api.spaces.SpaceRoomList
 import shire.res.generated.resources.Res
 import shire.res.generated.resources.space_discovery_empty
@@ -69,9 +68,7 @@ fun SpaceDiscoveryScreen(
         null -> true
     }
 
-    val listState = key(roomsState?.searchTerm) {
-        rememberLazyListState()
-    }
+    val listState = rememberLazyListStateKeyed(roomsState?.searchTerm)
 
     FocusContainer(
         LocalSearchProvider provides viewModel,

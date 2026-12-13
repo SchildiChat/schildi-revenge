@@ -8,6 +8,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import chat.schildi.lib.preferences.ScBoolPref
 import chat.schildi.revenge.DefaultDestinationStateHolder
@@ -92,6 +93,7 @@ fun MultiPaneLayout(
     contentModifier: Modifier = Modifier,
     preferredTitleDestinationIndex: Int = 0,
 ) {
+    val saveableStateHolder = rememberSaveableStateHolder()
     val (outerModifier, innerContentModifier) = if (innerDestinations.size == 1) {
         Pair(modifier, contentModifier)
     } else {
@@ -126,18 +128,21 @@ fun MultiPaneLayout(
     ) {
         targets.forEachIndexed { index, target ->
             key(target.holderId) {
-                SplitScreenDestination(
-                    focusId = target.focusId,
-                    splitRole = target.role,
-                    destinationHolder = target.destinationHolder,
-                    contentModifier = innerContentModifier,
-                    actionProvider = multiPaneKeyboardActionProvider(target.destinationHolder),
-                    meta = MultiPaneMeta(
-                        childIndex = index,
-                        parent = outerDestination.destinationId,
-                        parentMeta = LocalMultiPaneMeta.current,
-                    ),
-                )
+                // Need to remember saveable states across single-pane mode disposing panes
+                saveableStateHolder.SaveableStateProvider(target.holderId) {
+                    SplitScreenDestination(
+                        focusId = target.focusId,
+                        splitRole = target.role,
+                        destinationHolder = target.destinationHolder,
+                        contentModifier = innerContentModifier,
+                        actionProvider = multiPaneKeyboardActionProvider(target.destinationHolder),
+                        meta = MultiPaneMeta(
+                            childIndex = index,
+                            parent = outerDestination.destinationId,
+                            parentMeta = LocalMultiPaneMeta.current,
+                        ),
+                    )
+                }
             }
         }
     }

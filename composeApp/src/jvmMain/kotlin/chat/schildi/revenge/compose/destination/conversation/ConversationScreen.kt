@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Visibility
@@ -36,7 +35,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -68,6 +66,7 @@ import chat.schildi.revenge.actions.LocalUserIdSuggestionsProvider
 import chat.schildi.revenge.actions.currentActionContext
 import chat.schildi.revenge.actions.hierarchicalKeyboardActionProvider
 import chat.schildi.revenge.actions.rememberListActions
+import chat.schildi.revenge.compose.components.rememberLazyListStateKeyed
 import chat.schildi.revenge.compose.composer.ComposerRow
 import chat.schildi.revenge.compose.destination.SplashScreenContent
 import chat.schildi.revenge.compose.destination.conversation.event.EventHighlight
@@ -278,15 +277,15 @@ fun ConversationScreen(
             allowPaginateAfterInitialLoad = true
         }
 
-        val listState = key(initialListOffset) {
-            SideEffect(initialListOffset) {
-                Logger.withTag("ConversationScreen").w("Init list state for $initialListOffset")
-            }
-            rememberLazyListState(
-                initialFirstVisibleItemIndex = initialListOffset.first,
-                initialFirstVisibleItemScrollOffset = initialListOffset.second,
-            )
+        SideEffect(initialListOffset) {
+            Logger.withTag("ConversationScreen").w("Init list state for $initialListOffset")
         }
+        val listState = rememberLazyListStateKeyed(
+            destination,
+            initialListOffset,
+            initialFirstVisibleItemIndex = initialListOffset.first,
+            initialFirstVisibleItemScrollOffset = initialListOffset.second,
+        )
 
         val timelineFitsScreen = remember { mutableStateOf(true) }
         LaunchedEffect(listState, timelineItems) {

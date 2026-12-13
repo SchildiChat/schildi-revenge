@@ -41,8 +41,7 @@ fun EmptyListScreen(
     loadState: StateFlow<LoadState>? = null,
     actionContent: @Composable () -> Unit = {},
 ) {
-    val currentSearchTerm = LocalKeyboardActionHandler.current
-        .searchQueryForDestination(searchProvider).collectAsState(null).value
+    val currentSearchTerm = LocalKeyboardActionHandler.current.searchQueryForDestination(searchProvider)
     val isSearchInProgress = (currentSearchTerm ?: "") != (renderedSearchTerm ?: "")
     val isSearching = isSearchInProgress || !currentSearchTerm.isNullOrEmpty()
     EmptyListScreen(

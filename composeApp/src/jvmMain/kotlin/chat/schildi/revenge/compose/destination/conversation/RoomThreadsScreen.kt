@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Forum
@@ -27,7 +26,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,19 +58,18 @@ import chat.schildi.revenge.plaintext.EventTextFormat
 import chat.schildi.revenge.publishTitle
 import chat.schildi.revenge.viewModelKey
 import chat.schildi.resources.toStringHolder
+import chat.schildi.revenge.compose.components.rememberLazyListStateKeyed
 import chat.schildi.revenge.model.DraftRepo
 import chat.schildi.revenge.model.ScThreadListItem
 import chat.schildi.revenge.model.ScopedRoomKey
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
-import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.api.room.CreateTimelineParams
 import io.element.android.libraries.matrix.api.room.threads.ThreadListPaginationStatus
 import io.element.android.libraries.matrix.api.timeline.item.event.getAvatarUrl
 import io.element.android.libraries.matrix.api.timeline.item.event.getDisambiguatedDisplayName
 import io.element.android.libraries.matrix.api.timeline.item.event.getDisplayName
-import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentMapOf
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -97,9 +94,7 @@ fun RoomThreadsScreen(
     val threadsState = viewModel.state.collectAsState(null).value
     val paginationStatus = viewModel.paginationStatus.collectAsState(null).value
     val isLoading = viewModel.isLoading.collectAsState().value
-    val listState = key(threadsState?.searchTerm) {
-        rememberLazyListState()
-    }
+    val listState = rememberLazyListStateKeyed(threadsState?.searchTerm)
     val drafts by DraftRepo.threadsWithDrafts.collectAsState(persistentMapOf())
     FocusContainer(
         LocalSearchProvider provides viewModel,
