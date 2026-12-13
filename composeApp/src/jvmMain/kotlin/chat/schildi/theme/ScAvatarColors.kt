@@ -1,5 +1,7 @@
 package chat.schildi.theme
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 data class AvatarColors(
@@ -19,3 +21,9 @@ val scAvatarColorsDark = listOf(
 )
 
 val scAvatarColorsLight = scAvatarColorsDark
+
+@Composable
+fun scAvatarColorsFor(id: String): AvatarColors {
+    val colors = if (MaterialTheme.scExposures.isDarkTheme) scAvatarColorsDark else scAvatarColorsLight
+    return colors[id.sumOf { it.code } % colors.size]
+}
