@@ -32,3 +32,13 @@ fun roundRobinColorForUser(userId: UserId): SenderColors {
     // Algorithm from Element X's AvatarColorsProvider's String.toHash()
     return colors[id.sumOf { it.code } % colors.size]
 }
+
+@Composable
+fun PowerLevelColors.powerLevelToColor(powerLevel: Long?): Color =
+    powerLevel?.let { resolve(it) } ?: MaterialTheme.colorScheme.onSurface
+
+
+@Composable
+fun powerLevelToColor(powerLevel: Long?): Color {
+    return ScPowerLevelColors.powerLevelToColor(powerLevel)
+}

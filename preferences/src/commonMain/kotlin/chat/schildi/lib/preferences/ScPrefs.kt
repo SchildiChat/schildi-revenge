@@ -245,6 +245,7 @@ import shire.res.generated.resources.pref_url_previews_require_explicit_links_su
 import shire.res.generated.resources.pref_url_previews_require_explicit_links_title
 import shire.res.generated.resources.pref_request_url_previews_on_render_summary
 import shire.res.generated.resources.pref_request_url_previews_on_render_title
+import shire.res.generated.resources.pref_sender_name_colors_power_level
 import shire.res.generated.resources.pref_sender_name_colors_user_id_hash
 import shire.res.generated.resources.pref_url_previews_title
 import shire.res.generated.resources.pref_view_hidden_events_summary
@@ -492,6 +493,7 @@ object ScPrefs {
     enum class SenderNameColorMode {
         ACCENT,
         USER_ID_HASH,
+        POWER_LEVEL,
     }
     val SENDER_NAME_COLORS = ScStringListPref(
         "SENDER_NAME_COLORS",
@@ -499,6 +501,7 @@ object ScPrefs {
         persistentListOf(
             ScListPrefEntry(SenderNameColorMode.ACCENT.name, Res.string.pref_sender_name_colors_accent.toStringHolder()),
             ScListPrefEntry(SenderNameColorMode.USER_ID_HASH.name, Res.string.pref_sender_name_colors_user_id_hash.toStringHolder()),
+            ScListPrefEntry(SenderNameColorMode.POWER_LEVEL.name, Res.string.pref_sender_name_colors_power_level.toStringHolder()),
         ),
         Res.string.pref_sender_name_colors_title,
     )

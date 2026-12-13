@@ -119,7 +119,12 @@ fun EventContentLayout(
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            SenderName(senderId, senderProfile, content.perMessageProfile())
+                            SenderName(
+                                senderId,
+                                senderProfile,
+                                content.perMessageProfile(),
+                                roomMembersById = roomMembersById,
+                            )
                             // Threaded message indicator
                             WithTooltip(stringResource(Res.string.message_thread)) {
                                 Icon(
@@ -139,7 +144,12 @@ fun EventContentLayout(
                             }
                         }
                     } else {
-                        SenderName(senderId, senderProfile, content.perMessageProfile())
+                        SenderName(
+                            senderId,
+                            senderProfile,
+                            content.perMessageProfile(),
+                            roomMembersById = roomMembersById,
+                        )
                     }
                 }
             },
