@@ -69,7 +69,7 @@ fun MessageLayoutNormal(
             modifier.fillMaxWidth()
         ) {
             val messageStyle = LocalMessageStyle.current
-            if (!isOwn) {
+            if (!isOwn && !messageStyle.hideAvatars) {
                 BoxWithDirection(
                     mainLayoutDirection,
                     Modifier
@@ -85,7 +85,7 @@ fun MessageLayoutNormal(
                     .widthIn(max = messageStyle.maxWidth),
             ) {
                 Column(Modifier.fillMaxWidth()) {
-                    if (!isOwn) {
+                    if (!isOwn && !messageStyle.hideSenderName) {
                         BoxWithDirection(mainLayoutDirection) {
                             senderName()
                         }

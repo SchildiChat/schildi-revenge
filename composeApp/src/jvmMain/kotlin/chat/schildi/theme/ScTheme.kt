@@ -31,11 +31,24 @@ data class MessageStyle(
     val maxWidth: Dp = ScPrefs.MESSAGE_MAX_WIDTH.defaultValue.dp,
     val avatarSize: Dp = ScPrefs.MESSAGE_AVATAR_SIZE.defaultValue.dp,
     val senderColorMode: ScPrefs.SenderNameColorMode = ScPrefs.SenderNameColorMode.valueOf(ScPrefs.SENDER_NAME_COLORS.defaultValue),
+    val hideAvatars: Boolean = false,
+    val hideSenderName: Boolean = false,
 ) {
     val avatarReservation: Dp
-        get() = avatarSize + Dimens.Conversation.avatarItemPadding
+        get() = if (hideAvatars) 0.dp else avatarSize + Dimens.Conversation.avatarItemPadding
     val otherSideMarginOutgoing: Dp
         get() = otherSideMargin + avatarReservation
+
+    private fun maxUsableWidth() = avatarReservation + maxWidth + otherSideMargin
+
+    fun maybeHideIncomingSender(
+        maxWidth: Dp,
+        isUniqueSender: Boolean,
+    ) = if (!hideAvatars && maxWidth < maxUsableWidth()) {
+        copy(hideAvatars = true, hideSenderName = isUniqueSender)
+    } else {
+        this
+    }
 
     fun otherSideMargin(isOwn: Boolean) = if (isOwn) otherSideMarginOutgoing else otherSideMargin
 

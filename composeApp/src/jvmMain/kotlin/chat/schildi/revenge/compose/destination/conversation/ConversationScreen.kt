@@ -89,6 +89,7 @@ import chat.schildi.revenge.model.conversation.LocalEventActionViewModel
 import chat.schildi.revenge.preferences.value
 import chat.schildi.revenge.publishTitle
 import chat.schildi.revenge.viewModelKey
+import chat.schildi.theme.LocalMessageStyle
 import co.touchlab.kermit.Logger
 import io.element.android.libraries.matrix.api.room.CreateTimelineParams
 import io.element.android.libraries.matrix.api.room.CurrentUserMembership
@@ -336,6 +337,17 @@ fun ConversationScreen(
         val isReadMarkerVisible = remember { mutableStateOf(false) }
         val isBottomVisible = remember { mutableStateOf(true) }
 
+        val messageStyle = LocalMessageStyle.current.let {
+            if (roomInfo?.isDirect == true) {
+                it.maybeHideIncomingSender(
+                    maxWidth,
+                    isUniqueSender = roomInfo.joinedMembersCount == 2L,
+                )
+            } else {
+                it
+            }
+        }
+
         val listAction = rememberListActions(listState, isReverseList = true)
         FocusContainer(
             LocalThreadId provides viewModel.threadId.collectAsState().value,
@@ -350,6 +362,7 @@ fun ConversationScreen(
             LocalMatrixBodyFormatter provides matrixBodyFormatter(),
             LocalMatrixBodyDrawStyle provides matrixBodyDrawStyle(),
             LocalMediaPolicy provides viewModel.mediaPolicy.collectAsState().value,
+            LocalMessageStyle provides messageStyle,
             role = FocusRole.DESTINATION_ROOT_CONTAINER,
             modifier = Modifier.fillMaxSize(),
         ) {
