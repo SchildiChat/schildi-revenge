@@ -30,9 +30,6 @@ import chat.schildi.revenge.compose.search.LocalSearchProvider
 import chat.schildi.revenge.model.devtools.AccountDevToolsViewModel
 import chat.schildi.revenge.publishTitle
 import chat.schildi.revenge.viewModelKey
-import org.jetbrains.compose.resources.stringResource
-import shire.res.generated.resources.Res
-import shire.res.generated.resources.account_dev_tools_title
 
 @Composable
 fun AccountDevToolsScreen(
@@ -65,7 +62,7 @@ fun AccountDevToolsScreen(
     ) {
         Column {
             TopNavigation {
-                TopNavigationSearchOrTitle(viewModel.windowTitle.collectAsState(null).value?.render() ?: stringResource(Res.string.account_dev_tools_title))
+                TopNavigationSearchOrTitle(viewModel.windowTitle.collectAsState().value.render())
                 TopNavigationCloseOrNavigateToInboxIcon()
             }
 

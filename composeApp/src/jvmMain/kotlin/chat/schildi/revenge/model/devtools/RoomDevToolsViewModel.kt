@@ -134,7 +134,11 @@ class RoomDevToolsViewModel(
             sessionId = sessionId,
             roomTitle = info?.privateRoomName ?: info?.name,
         )
-    }
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.Lazily,
+        windowTitle(roomId, sessionId, roomTitle = null),
+    )
 
     init {
         clientFlow.onEach { client ->

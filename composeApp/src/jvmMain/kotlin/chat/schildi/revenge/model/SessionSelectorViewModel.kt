@@ -6,7 +6,6 @@ import chat.schildi.revenge.Destination
 import chat.schildi.revenge.TitleProvider
 import chat.schildi.revenge.UiState
 import chat.schildi.revenge.compose.search.SearchProvider
-import chat.schildi.resources.ComposableStringHolder
 import chat.schildi.resources.toStringHolder
 import chat.schildi.revenge.flatMergeCombinedWith
 import chat.schildi.revenge.model.account.AccountComparator
@@ -16,12 +15,11 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import shire.res.generated.resources.Res
 import shire.res.generated.resources.select_account
@@ -75,7 +73,7 @@ class SessionSelectorViewModel : ViewModel(), SearchProvider, TitleProvider {
     }.flowOn(Dispatchers.IO)
         .stateIn<SessionSelectorAccountList?>(viewModelScope, SharingStarted.Lazily, null)
 
-    override val windowTitle: Flow<ComposableStringHolder?> = flowOf(Res.string.select_account.toStringHolder())
+    override val windowTitle = MutableStateFlow(Res.string.select_account.toStringHolder()).asStateFlow()
     override fun verifyDestination(destination: Destination) = destination is Destination.SessionSelector
 
     override fun onSearchType(query: String) {

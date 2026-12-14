@@ -144,12 +144,16 @@ class RoomMemberListViewModel(
         peekRoom = { roomFlow.value },
     )
 
-    override val windowTitle: Flow<ComposableStringHolder?> = combine(
+    override val windowTitle: StateFlow<ComposableStringHolder> = combine(
         roomInfo,
         allEntries,
     ) { info, allMembers ->
         windowTitle(roomId, info, allMembers?.size)
-    }
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.Lazily,
+        windowTitle(roomId, roomInfo = null, memberCount = null),
+    )
 
     init {
         roomFlow.onEach { room ->
@@ -178,7 +182,7 @@ class RoomMemberListViewModel(
             roomId: RoomId,
             roomInfo: RoomInfo?,
             memberCount: Int?,
-        ): ComposableStringHolder? {
+        ): ComposableStringHolder {
             return if (roomInfo == null || memberCount == null) {
                 Res.string.room_members_title_loading.toStringHolder()
             } else {

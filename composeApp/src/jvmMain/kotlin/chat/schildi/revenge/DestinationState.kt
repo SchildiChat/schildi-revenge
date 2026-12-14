@@ -9,7 +9,6 @@ import chat.schildi.resources.ComposableStringHolder
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
@@ -133,20 +132,12 @@ data class DestinationState(
 
 val LocalDestinationState = compositionLocalOf<DestinationStateHolder?> { null }
 
-private sealed interface StringOverrideState {
-    data object Uninitialized : StringOverrideState
-    data class Override(val value: ComposableStringHolder?) : StringOverrideState
-}
-
 @Composable
 fun publishTitle(provider: TitleProvider) {
     val destinationState = LocalDestinationState.current
-    val title = provider.windowTitle
-        .collectAsState(null).value
-        ?.let(StringOverrideState::Override)
-        ?: StringOverrideState.Uninitialized
+    val title = provider.windowTitle.collectAsState().value
     LaunchedEffect(title, provider) {
-        if (title !is StringOverrideState.Override) return@LaunchedEffect
-        destinationState?.publishTitle(title.value, provider::verifyDestination)
+        if (title == null) return@LaunchedEffect
+        destinationState?.publishTitle(title, provider::verifyDestination)
     }
 }

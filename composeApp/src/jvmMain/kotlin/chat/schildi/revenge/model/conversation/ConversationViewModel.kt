@@ -1643,7 +1643,7 @@ class ConversationViewModel(
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    override val windowTitle: Flow<ComposableStringHolder?> = combine(
+    override val windowTitle: StateFlow<ComposableStringHolder?> = combine(
         roomInfo,
         roomPreview,
         userProfile,
@@ -1669,7 +1669,7 @@ class ConversationViewModel(
 
             }
         )
-    }.filterNotNull()
+    }.filterNotNull().stateIn(viewModelScope, SharingStarted.Lazily, null)
 
     init {
         draftKey?.let { key ->

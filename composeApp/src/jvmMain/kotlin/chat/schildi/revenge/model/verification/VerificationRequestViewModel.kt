@@ -73,7 +73,7 @@ class VerificationRequestViewModel(
 
     val activeVerificationRequest = verificationProvider.selectVerificationRequest(sessionId, viewModelScope)
 
-    override val windowTitle = flowOf(Res.string.verification_request_title.toStringHolder())
+    override val windowTitle = MutableStateFlow(Res.string.verification_request_title.toStringHolder()).asStateFlow()
 
     override fun verifyDestination(destination: Destination) =
         destination is Destination.VerificationRequest &&

@@ -28,7 +28,6 @@ import io.element.android.libraries.matrix.api.spaces.SpaceRoomList
 import io.element.android.libraries.matrix.api.spaces.loadAllIncrementally
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -115,8 +114,9 @@ class SpaceDiscoveryViewModel(
     val currentSpace = spaceRoomList.flatMapLatest { it?.currentSpaceFlow ?: flowOf(null) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    override val windowTitle: Flow<ComposableStringHolder?> = currentSpace
+    override val windowTitle: StateFlow<ComposableStringHolder?> = currentSpace
         .map { windowTitle(roomId, sessionId, it?.getOrNull()?.displayName) }
+        .stateIn(viewModelScope, SharingStarted.Lazily, null)
 
     fun joinRoom(context: ActionContext, room: SpaceRoom): ActionResult {
         val client = UiState.currentClientFor(sessionId)

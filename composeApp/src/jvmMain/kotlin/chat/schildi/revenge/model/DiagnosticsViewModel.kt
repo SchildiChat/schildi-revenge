@@ -15,7 +15,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -66,7 +65,7 @@ class DiagnosticsViewModel : ViewModel(), TitleProvider {
     private val _sdkStoreSizes = MutableStateFlow<List<SdkStoreSizesSnapshot>>(emptyList())
     val sdkStoreSizes = _sdkStoreSizes.asStateFlow()
 
-    override val windowTitle = flowOf(Res.string.diagnostics.toStringHolder())
+    override val windowTitle = MutableStateFlow(Res.string.diagnostics.toStringHolder()).asStateFlow()
 
     override fun verifyDestination(destination: Destination) = destination is Destination.Diagnostics
 

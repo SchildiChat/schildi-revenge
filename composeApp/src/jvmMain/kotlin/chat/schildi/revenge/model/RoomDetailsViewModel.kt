@@ -27,8 +27,8 @@ import io.element.android.libraries.matrix.api.room.history.RoomHistoryVisibilit
 import io.element.android.libraries.matrix.api.room.join.AllowRule
 import io.element.android.libraries.matrix.api.room.join.JoinRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -229,7 +229,7 @@ class RoomDetailsViewModel(
         peekRoom = { baseRoom.value },
     )
 
-    override val windowTitle: Flow<ComposableStringHolder?> = combine(
+    override val windowTitle: StateFlow<ComposableStringHolder?> = combine(
         roomInfo,
         userProfile,
         ownUser,
@@ -240,7 +240,7 @@ class RoomDetailsViewModel(
             roomUserDisplayName = roomUser?.displayName,
             sessionId = sessionId,
         )
-    }.filterNotNull()
+    }.filterNotNull().stateIn(viewModelScope, SharingStarted.Lazily, null)
 
     suspend fun setRoomName(name: String): Result<Unit> {
         val room = joinedRoom.value ?: return Result.failure(IllegalStateException("Room not joined"))

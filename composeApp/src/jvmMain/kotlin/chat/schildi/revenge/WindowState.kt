@@ -2,7 +2,7 @@ package chat.schildi.revenge
 
 import chat.schildi.resources.ComposableStringHolder
 import chat.schildi.revenge.Destination
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 
 typealias WindowId = Int
 
@@ -12,6 +12,6 @@ interface WindowState {
 }
 
 interface TitleProvider {
-    val windowTitle: Flow<ComposableStringHolder?>
+    val windowTitle: StateFlow<ComposableStringHolder?>
     fun verifyDestination(destination: Destination): Boolean
 }

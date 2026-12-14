@@ -111,7 +111,7 @@ class CreateRoomViewModel(
             ?.getOrNull()
     }.stateIn(viewModelScope, SharingStarted.Lazily, null)
 
-    override val windowTitle = flowOf(windowTitle())
+    override val windowTitle = MutableStateFlow(windowTitle()).asStateFlow()
 
     override fun verifyDestination(destination: Destination) = destination is Destination.CreateRoom
 

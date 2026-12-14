@@ -63,6 +63,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -792,16 +793,19 @@ class InboxViewModel(
         _spaceSelection.value = selection.toImmutableList()
     }
 
-    override val windowTitle: Flow<ComposableStringHolder?> = combine(
+    override val windowTitle: StateFlow<ComposableStringHolder> = combine(
         selectedSpace,
-        searchTerm
+        searchTerm,
     ) { space, query ->
-        if (query.isNullOrBlank()) {
-            space?.name ?: StringResourceHolder(Res.string.inbox)
-        } else {
-            StringResourceHolder(Res.string.inbox_search)
-        }
-    }
+        windowTitle(space?.name, isSearching = !query.isNullOrBlank())
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.Lazily,
+        windowTitle(
+            mergedSpaces.value?.resolveSelection(spaceSelection.value, followWildcards = true)?.name,
+            isSearching = !searchTerm.value.isNullOrBlank(),
+        ),
+    )
 
     override fun verifyDestination(destination: Destination) = destination is Destination.Inbox
 
@@ -853,4 +857,13 @@ class InboxViewModel(
             SpaceActionProvider(space, UiState::currentClientFor)
         )
     )
+
+    companion object {
+        private fun windowTitle(spaceName: ComposableStringHolder?, isSearching: Boolean): ComposableStringHolder =
+            if (isSearching) {
+                StringResourceHolder(Res.string.inbox_search)
+            } else {
+                spaceName ?: StringResourceHolder(Res.string.inbox)
+            }
+    }
 }

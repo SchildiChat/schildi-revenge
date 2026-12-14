@@ -22,8 +22,8 @@ import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
@@ -73,7 +73,7 @@ class AccountDevToolsViewModel(
 
     private val clientFlow = UiState.selectClient(sessionId, viewModelScope, loadStateHolder)
 
-    override val windowTitle = flowOf(windowTitle(sessionId))
+    override val windowTitle = MutableStateFlow(windowTitle(sessionId)).asStateFlow()
 
     init {
         clientFlow.onEach { client ->

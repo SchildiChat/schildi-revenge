@@ -27,7 +27,6 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -144,12 +143,16 @@ class RoomThreadsViewModel(
 
     val userProfile = clientFlow.flatMapLatest { it?.userProfile ?: flowOf(null) }
 
-    override val windowTitle: Flow<ComposableStringHolder?> = combine(
+    override val windowTitle: StateFlow<ComposableStringHolder> = combine(
         roomInfo,
         userProfile
     ) { info, user ->
         windowTitle(roomId, info?.name, user?.displayName, sessionId)
-    }
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.Lazily,
+        windowTitle(roomId, roomName = null, sessionId = sessionId),
+    )
 
     val actionProvider = RoomActionProvider(
         sessionId = sessionId,

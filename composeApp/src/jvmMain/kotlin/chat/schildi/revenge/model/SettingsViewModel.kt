@@ -20,7 +20,7 @@ import co.touchlab.kermit.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -61,7 +61,7 @@ class SettingsViewModel(
         }?.sKey
     }
 
-    override val windowTitle = flowOf(rootPrefs.titleRes.toStringHolder())
+    override val windowTitle = MutableStateFlow(rootPrefs.titleRes.toStringHolder()).asStateFlow()
     override fun verifyDestination(destination: Destination) =
         (destination is Destination.Settings) ||
                 (destination as? Destination.SettingsPane)?.rootPreferenceCategory == rootPrefs.sKey
