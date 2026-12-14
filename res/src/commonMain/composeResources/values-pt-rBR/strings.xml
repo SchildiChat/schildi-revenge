@@ -443,4 +443,7 @@
     <string name="action_show_threads">Mostrar tópicos</string>
     <string name="hint_composer_video_caption">Legenda do vídeo</string>
     <string name="hint_composer_image_caption">Legenda da imagem</string>
+    <string name="action_report_event_prompt">Denunciar mensagem?</string>
+    <string name="action_report">Denunciar</string>
+    <string name="action_report_room_prompt">Denunciar sala %1$s?</string>
 </resources>
