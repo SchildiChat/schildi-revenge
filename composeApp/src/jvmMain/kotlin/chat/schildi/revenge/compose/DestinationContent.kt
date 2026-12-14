@@ -2,15 +2,12 @@ package chat.schildi.revenge.compose
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import chat.schildi.lib.preferences.ScPref
 import chat.schildi.lib.preferences.ScPrefs
 import chat.schildi.revenge.preferences.value
 import chat.schildi.revenge.Destination
-import chat.schildi.revenge.DestinationStateHolder
-import chat.schildi.revenge.LocalDestinationState
 import chat.schildi.revenge.compose.components.AdaptiveSplitLayoutModifierPair
 import chat.schildi.revenge.compose.components.ComposeSessionScope
 import chat.schildi.revenge.compose.components.WEIGHT_DEFAULT
@@ -47,14 +44,12 @@ val LocalDestinationDepth = compositionLocalOf { 0 }
 
 @Composable
 fun DestinationContent(
-    destinationHolder: DestinationStateHolder,
+    destination: Destination,
     modifier: Modifier = Modifier,
 ) {
     CompositionLocalProvider(
-        LocalDestinationState provides destinationHolder,
         LocalDestinationDepth provides LocalDestinationDepth.current + 1,
     ) {
-        val destination = destinationHolder.state.collectAsState().value.destination
         val (baseModifier, contentModifier) = modifier.forDestination(destination)
         DestinationWrapper(destination) {
             when (destination) {

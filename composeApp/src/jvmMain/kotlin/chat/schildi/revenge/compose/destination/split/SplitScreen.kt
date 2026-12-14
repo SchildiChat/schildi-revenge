@@ -61,6 +61,7 @@ fun SplitHorizontal(
             focusId = primaryFocusId,
             splitRole = SplitRole.Start,
             destinationHolder = destination.primary,
+            destination = destination.primary.state.collectAsState().value.destination,
             actionProvider = splitKeyboardActionProvider(true),
             meta = MultiPaneMeta(
                 childIndex = 0,
@@ -72,6 +73,7 @@ fun SplitHorizontal(
             focusId = secondaryFocusId,
             splitRole = SplitRole.End,
             destinationHolder = destination.secondary,
+            destination = destination.secondary.state.collectAsState().value.destination,
             actionProvider = splitKeyboardActionProvider(false),
             meta = MultiPaneMeta(
                 childIndex = 1,
@@ -101,6 +103,7 @@ fun SplitVertical(
             focusId = primaryFocusId,
             splitRole = SplitRole.Top,
             destinationHolder = destination.primary,
+            destination = destination.primary.state.collectAsState().value.destination,
             actionProvider = splitKeyboardActionProvider(true),
             meta = MultiPaneMeta(
                 childIndex = 0,
@@ -112,6 +115,7 @@ fun SplitVertical(
             focusId = secondaryFocusId,
             splitRole = SplitRole.Bottom,
             destinationHolder = destination.secondary,
+            destination = destination.secondary.state.collectAsState().value.destination,
             actionProvider = splitKeyboardActionProvider(false),
             meta = MultiPaneMeta(
                 childIndex = 1,
@@ -127,6 +131,7 @@ fun SplitScreenDestination(
     focusId: Uuid,
     splitRole: SplitRole,
     destinationHolder: DestinationStateHolder,
+    destination: Destination,
     modifier: Modifier = Modifier,
     contentModifier: Modifier = Modifier,
     actionProvider: HierarchicalKeyboardActionProvider,
@@ -137,6 +142,7 @@ fun SplitScreenDestination(
     val isActive = focusedContainers.value.firstOrNull() == focusId
     // Actual content
     FlatFocusContainer(
+        LocalDestinationState provides destinationHolder,
         LocalKeyboardActionProvider provides actionProvider,
         LocalMultiPaneMeta provides meta,
         role = FocusRole.NESTING_DESTINATION_ROOT_CONTAINER,
@@ -146,7 +152,7 @@ fun SplitScreenDestination(
             splitRole,
         ),
     ) { modifier ->
-        DestinationContent(destinationHolder, modifier.then(contentModifier))
+        DestinationContent(destination, modifier.then(contentModifier))
     }
 }
 

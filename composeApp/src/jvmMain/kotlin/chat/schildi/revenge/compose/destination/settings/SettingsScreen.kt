@@ -38,7 +38,6 @@ import chat.schildi.revenge.Destination
 import chat.schildi.revenge.DestinationStateHolder
 import chat.schildi.revenge.Dimens
 import chat.schildi.revenge.LocalDestinationState
-import chat.schildi.revenge.NavigationPreference
 import chat.schildi.revenge.actions.FocusRole
 import chat.schildi.revenge.actions.LocalKeyboardActionHandler
 import chat.schildi.revenge.actions.LocalListActionProvider
@@ -49,13 +48,12 @@ import chat.schildi.revenge.compose.components.TopNavigationCloseOrNavigateToInb
 import chat.schildi.revenge.compose.components.TopNavigationIcon
 import chat.schildi.revenge.compose.components.TopNavigationSearchOrTitle
 import chat.schildi.revenge.compose.components.TopNavigationTitle
-import chat.schildi.revenge.compose.destination.split.MultiPaneLayout
+import chat.schildi.revenge.compose.destination.split.DualPaneLayout
 import chat.schildi.revenge.compose.destination.split.buildMultiPaneDestinationStateHolderWrapper
 import chat.schildi.revenge.compose.focus.FocusContainer
 import chat.schildi.revenge.compose.search.LocalSearchProvider
 import chat.schildi.revenge.compose.search.SearchProvider
 import chat.schildi.resources.toStringHolder
-import chat.schildi.revenge.compose.components.PlatformBackHandler
 import chat.schildi.revenge.config.keybindings.DestinationEnum
 import chat.schildi.revenge.model.SettingsViewModel
 import chat.schildi.revenge.publishTitle
@@ -86,30 +84,18 @@ fun SettingsScreen(
     ) {
         BoxWithConstraints {
             val minSplitWidth = ScPrefs.INBOX_CONVERSATION_SPLIT_MIN_WIDTH.value().dp
-            val collapseSinglePane = maxWidth < minSplitWidth
-            val hasDetails =
-                destination.details.state.collectAsState().value.destination !is Destination.MultiPaneSettingsPlaceholder
             val rootViewModel = LocalRootPreferenceViewModel.current?.value
             val isSearching = if (rootViewModel == null) {
                 false
             } else {
                 LocalKeyboardActionHandler.current.searchQueryForDestination(rootViewModel) != null
             }
-            PlatformBackHandler(enabled = hasDetails) {
-                destination.details.navigate(Destination.MultiPaneSettingsPlaceholder, NavigationPreference.REPLACE)
-            }
-            MultiPaneLayout(
+            DualPaneLayout(
                 outerDestination = destination,
-                innerDestinations = listOfNotNull(
-                    if (collapseSinglePane && hasDetails && !isSearching)
-                        null
-                    else
-                        destination.root.wrapped(destination, false),
-                    if (collapseSinglePane && !hasDetails || isSearching)
-                        null
-                    else
-                        destination.details.wrapped(destination, true),
-                ),
+                main = destination.root.wrapped(destination, isDetails = false),
+                details = destination.details.wrapped(destination, isDetails = true),
+                collapseSinglePane = maxWidth < minSplitWidth,
+                forceMainPaneOnly = isSearching,
                 contentModifier = contentModifier,
             )
         }
@@ -224,7 +210,7 @@ private fun DestinationStateHolder.wrapped(
         accessMain = { destination.root },
         accessDetails = { destination.details },
         createPlaceholder = { Destination.MultiPaneSettingsPlaceholder },
-        mainDestination = DestinationEnum.SettingsRoot,
+        mainDestinationId = DestinationEnum.SettingsRoot,
         allowedDetailsDestinations = listOf(
             DestinationEnum.SettingsDetails,
             DestinationEnum.SplitSettingsDetailsPlaceholder,

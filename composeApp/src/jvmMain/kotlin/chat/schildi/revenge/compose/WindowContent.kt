@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,6 +23,7 @@ import chat.schildi.lib.preferences.ScPrefs
 import chat.schildi.revenge.preferences.value
 import chat.schildi.revenge.Anim
 import chat.schildi.revenge.DestinationStateHolder
+import chat.schildi.revenge.LocalDestinationState
 import chat.schildi.revenge.actions.KeyboardActionMode
 import chat.schildi.revenge.actions.LocalKeyboardActionHandler
 import chat.schildi.revenge.compose.command.CommandBar
@@ -71,7 +73,10 @@ fun WindowContent(
                 // Actual destination content
 
                 Box(Modifier.fillMaxWidth().weight(1f)) {
-                    DestinationContent(destinationHolder, Modifier.fillMaxSize())
+                    val destination = destinationHolder.state.collectAsState().value.destination
+                    CompositionLocalProvider(LocalDestinationState provides destinationHolder) {
+                        DestinationContent(destination, Modifier.fillMaxSize())
+                    }
                 }
 
                 // Conditional global bottom content

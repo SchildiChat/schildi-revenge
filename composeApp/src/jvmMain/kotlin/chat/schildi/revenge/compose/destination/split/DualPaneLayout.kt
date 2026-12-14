@@ -7,7 +7,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.key
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import chat.schildi.lib.preferences.ScBoolPref
@@ -20,6 +19,7 @@ import chat.schildi.revenge.NavigationPreference
 import chat.schildi.revenge.actions.ActionResult
 import chat.schildi.revenge.actions.KeyboardActionHandler
 import chat.schildi.revenge.compose.components.AdaptiveRow
+import chat.schildi.revenge.compose.components.PlatformBackHandler
 import chat.schildi.revenge.compose.focus.rememberFocusId
 import chat.schildi.resources.ComposableStringHolder
 import chat.schildi.revenge.LocalDestinationState
@@ -29,9 +29,10 @@ import chat.schildi.revenge.preferences.value
 import kotlinx.collections.immutable.toPersistentList
 import kotlin.uuid.Uuid
 
-private data class MultiPaneLayoutTarget(
+private data class DualPaneLayoutTarget(
     val destinationHolder: MultiPaneLayoutDestinationStateHolderWrapper,
     val holderId: Uuid,
+    val destination: Destination,
     val focusId: Uuid,
     val role: SplitRole,
 )
@@ -86,36 +87,47 @@ fun requireMultiPaneLayout(
 }
 
 @Composable
-fun MultiPaneLayout(
+fun DualPaneLayout(
     outerDestination: Destination,
-    innerDestinations: List<MultiPaneLayoutDestinationStateHolderWrapper>,
+    main: MultiPaneLayoutDestinationStateHolderWrapper,
+    details: MultiPaneLayoutDestinationStateHolderWrapper,
+    collapseSinglePane: Boolean,
+    hideEmptyDetails: Boolean = false,
+    forceMainPaneOnly: Boolean = false,
     modifier: Modifier = Modifier,
     contentModifier: Modifier = Modifier,
     preferredTitleDestinationIndex: Int = 0,
 ) {
+    val mainState = main.state.collectAsState().value
+    val detailsState = details.state.collectAsState().value
+    val hasDetails = detailsState.destination !is Destination.MultiPanePlaceholder
+    PlatformBackHandler(enabled = hasDetails) { details.closeSplit() }
+
+    val showMain = forceMainPaneOnly || !collapseSinglePane || !hasDetails
+    val showDetailsPane = !forceMainPaneOnly && (hasDetails || (!collapseSinglePane && !hideEmptyDetails))
+    val innerDestinations = listOfNotNull(
+        if (showMain) main to mainState else null,
+        if (showDetailsPane) details to detailsState else null,
+    )
     val saveableStateHolder = rememberSaveableStateHolder()
     val (outerModifier, innerContentModifier) = if (innerDestinations.size == 1) {
         Pair(modifier, contentModifier)
     } else {
         Pair(modifier.then(contentModifier), Modifier)
     }
-    val targets = innerDestinations.mapIndexed { index, destinationHolder ->
-        val holderId = destinationHolder.state.collectAsState().value.holderId
-        key(holderId) {
-            val focusId = rememberFocusId()
-            remember(destinationHolder, focusId, index, innerDestinations.size) {
-                MultiPaneLayoutTarget(
-                    destinationHolder = destinationHolder,
-                    holderId = holderId,
-                    focusId = focusId,
-                    role = when {
-                        innerDestinations.size == 1 -> SplitRole.Singular
-                        index == 0 -> SplitRole.Start
-                        index == innerDestinations.size - 1 -> SplitRole.End
-                        else -> SplitRole.Horizontal
-                    }
-                )
-            }
+    val targets = innerDestinations.mapIndexed { index, (destinationHolder, state) ->
+        key(state.holderId) {
+            DualPaneLayoutTarget(
+                destinationHolder = destinationHolder,
+                holderId = state.holderId,
+                destination = state.destination,
+                focusId = rememberFocusId(),
+                role = when {
+                    innerDestinations.size == 1 -> SplitRole.Singular
+                    index == 0 -> SplitRole.Start
+                    else -> SplitRole.End
+                },
+            )
         }
     }
     PublishSplitDestinationTitle(
@@ -134,6 +146,7 @@ fun MultiPaneLayout(
                         focusId = target.focusId,
                         splitRole = target.role,
                         destinationHolder = target.destinationHolder,
+                        destination = target.destination,
                         contentModifier = innerContentModifier,
                         actionProvider = multiPaneKeyboardActionProvider(target.destinationHolder),
                         meta = MultiPaneMeta(
@@ -205,7 +218,7 @@ fun buildMultiPaneDestinationStateHolderWrapper(
     accessMain: () -> DestinationStateHolder,
     accessDetails: () -> DestinationStateHolder,
     createPlaceholder: () -> Destination.MultiPanePlaceholder,
-    mainDestination: DestinationEnum,
+    mainDestinationId: DestinationEnum,
     allowedDetailsDestinations: List<DestinationEnum>,
     allowedDetailsCategories: List<DestinationCategory>,
     isCompatibleDetails: (Destination) -> Boolean = { true },
@@ -254,7 +267,7 @@ fun buildMultiPaneDestinationStateHolderWrapper(
     }
 ) { navDestination ->
     when {
-        navDestination.destinationId == mainDestination -> {
+        navDestination.destinationId == mainDestinationId -> {
             val main = accessMain()
             if (main.state.value.destination != navDestination) {
                 main.navigate(navDestination, NavigationPreference.REPLACE)
