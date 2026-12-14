@@ -84,6 +84,7 @@ import chat.schildi.revenge.model.PendingAction
 import chat.schildi.revenge.model.PendingActionState
 import chat.schildi.revenge.model.PendingGlobalActions
 import chat.schildi.revenge.model.PendingShare
+import chat.schildi.revenge.model.RevengeRoomListDataSource
 import chat.schildi.revenge.model.RoomActionProvider
 import chat.schildi.revenge.model.RoomFeatures.allowRoomMentions
 import chat.schildi.revenge.model.RoomFeatures.toSupportedMarkdownFeatures
@@ -206,6 +207,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
@@ -456,9 +458,13 @@ class ConversationViewModel(
         .map { it as? JoinedRoom }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    override val roomInfo = baseRoom.flatMapLatest {
+    override val roomInfo = baseRoom.dropWhile { it == null }.flatMapLatest {
         it?.roomInfoFlow ?: flowOf(null)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        RevengeRoomListDataSource.cachedRoom(sessionId, roomId)?.summary?.info
+    )
 
     val typingUsers = joinedRoom.flatMapLatest { joined ->
         joined?.roomTypingMembersFlow?.map { it.toPersistentList() } ?: flowOf(null)

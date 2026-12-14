@@ -16,6 +16,7 @@ import chat.schildi.revenge.util.mergeLists
 import co.touchlab.kermit.Logger
 import dev.zacsweers.metro.Inject
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.roomlist.LatestEventValue
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
 import io.element.android.libraries.matrix.api.roomlist.ScSdkInboxSettings
@@ -34,6 +35,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.shareIn
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.measureTimedValue
 
 private fun buildScSdkInboxSettings(lookup: (ScPref<*>) -> Any?) = ScSdkInboxSettings(
     sortOrder = ScSdkRoomSortOrder(
@@ -158,5 +160,18 @@ class RoomListDataSource(
             ),
             replay = 1,
         )
+
+    fun cachedRoom(sessionId: SessionId, roomId: RoomId) = measureTimedValue {
+        allRooms.replayCache.lastOrNull()?.find {
+            it.sessionId == sessionId && it.summary.roomId == roomId
+        }
+    }.let {
+        if (it.duration > 3.milliseconds) {
+            log.w("Slow cached room lookup: ${it.duration}")
+        } else {
+            log.v { "Cached room lookup took ${it.duration}" }
+        }
+        it.value
+    }
 
 }

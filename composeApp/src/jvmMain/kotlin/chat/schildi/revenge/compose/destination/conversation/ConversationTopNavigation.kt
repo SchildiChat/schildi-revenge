@@ -74,7 +74,7 @@ fun ConversationTopNavigation(
     hasTimeline: Boolean,
     compact: Boolean,
 ) {
-    val roomInfo = viewModel.roomInfo.collectAsState(null).value
+    val roomInfo = viewModel.roomInfo.collectAsState().value
     val title = if (LocalThreadId.current != null) {
         roomInfo?.name?.let {
             stringResource(Res.string.thread_in, it)
