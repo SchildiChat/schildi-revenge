@@ -35,6 +35,7 @@ import io.element.android.libraries.matrix.api.timeline.item.event.UnknownConten
 import io.element.android.libraries.matrix.api.timeline.item.event.UtdCause
 import io.element.android.libraries.matrix.impl.media.map
 import io.element.android.libraries.matrix.impl.poll.map
+import io.element.android.libraries.matrix.impl.room.map
 import io.element.android.libraries.matrix.impl.room.join.map
 import io.element.android.libraries.matrix.impl.room.location.into
 import kotlinx.collections.immutable.toImmutableList
@@ -124,7 +125,7 @@ class TimelineEventContentMapper(
                                 locations = kind.content.locations.map { location -> location.map() }
                             )
                         }
-                        is MsgLikeKind.Other -> UnknownContent
+                        is MsgLikeKind.Other -> UnknownContent(eventType = kind.eventType.map())
                     }
                 }
                 is TimelineItemContent.ProfileChange -> {

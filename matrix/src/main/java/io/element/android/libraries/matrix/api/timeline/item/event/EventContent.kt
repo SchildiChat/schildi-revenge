@@ -15,6 +15,7 @@ import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.api.notification.CallIntent
 import io.element.android.libraries.matrix.api.poll.PollAnswer
 import io.element.android.libraries.matrix.api.poll.PollKind
+import io.element.android.libraries.matrix.api.room.MessageEventType
 import io.element.android.libraries.matrix.api.room.location.AssetType
 import io.element.android.libraries.matrix.api.room.location.LiveLocationInfo
 import io.element.android.libraries.matrix.api.timeline.item.EventThreadInfo
@@ -139,7 +140,7 @@ data class CallNotifyContent(
     val callStartTsMillis: Long?,
 ) : EventContent
 
-data object UnknownContent : EventContent
+data class UnknownContent(val eventType: MessageEventType) : EventContent
 
 fun EventContent.isMediaContent(): Boolean {
     return when (this) {
@@ -156,7 +157,7 @@ fun EventContent.isMediaContent(): Boolean {
         is LiveLocationContent,
         LegacyCallInviteContent,
         is CallNotifyContent,
-        UnknownContent -> false
+        is UnknownContent -> false
     }
 }
 
@@ -175,7 +176,7 @@ fun EventContent.mediaSources(): List<MediaSource> {
         is LiveLocationContent,
         LegacyCallInviteContent,
         is CallNotifyContent,
-        UnknownContent -> emptyList()
+        is UnknownContent -> emptyList()
     }
 }
 

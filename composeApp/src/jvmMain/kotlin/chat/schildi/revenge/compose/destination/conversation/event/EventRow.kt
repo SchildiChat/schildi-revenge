@@ -230,8 +230,7 @@ private fun eventCopyActions(
 }
 
 private fun EventContent.isPlaintextCopyable() = when (this) {
-    // There's literally no content attached to UnknownContent right now, copying doesn't make much sense.
-    UnknownContent -> false
+    is UnknownContent -> false
     else -> true
 }
 

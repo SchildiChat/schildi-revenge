@@ -194,7 +194,7 @@ object EventTextFormat {
             is RoomMembershipContent -> roomMembershipToText(content, senderProfile, senderId, getFormatString)
             is StateContent -> stateEventToText(content, senderProfile, senderId, getString, getFormatString)
             is UnableToDecryptContent -> getString(Res.string.message_placeholder_unable_to_decrypt)
-            UnknownContent -> getString(Res.string.message_placeholder_unknown)
+            is UnknownContent -> getString(Res.string.message_placeholder_unknown)
         }
     }
 

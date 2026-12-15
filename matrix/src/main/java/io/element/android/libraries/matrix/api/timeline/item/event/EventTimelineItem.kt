@@ -64,7 +64,7 @@ data class EventTimelineItem(
         is LiveLocationContent,
         LegacyCallInviteContent,
         is CallNotifyContent,
-        UnknownContent -> null
+        is UnknownContent -> null
     }
 
     fun hasNotLoadedInReplyTo(): Boolean {
