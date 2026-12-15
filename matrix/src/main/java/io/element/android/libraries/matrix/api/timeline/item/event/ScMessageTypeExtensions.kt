@@ -9,7 +9,9 @@ data class BundledUrlPreview(
     val description: String? = null,
     val siteName: String? = null,
     val image: BundledUrlPreviewImage? = null,
-)
+) {
+    fun hasPreview() = title != null || description != null || siteName != null || image != null
+}
 
 data class BundledUrlPreviewImage(
     val source: MediaSource,

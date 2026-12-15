@@ -159,6 +159,7 @@ import io.element.android.libraries.matrix.api.timeline.ReceiptType
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.api.timeline.item.EventThreadInfo
 import io.element.android.libraries.matrix.api.timeline.item.event.AudioMessageType
+import io.element.android.libraries.matrix.api.timeline.item.event.EmoteMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.EventOrTransactionId
 import io.element.android.libraries.matrix.api.timeline.item.event.EventTimelineItem
 import io.element.android.libraries.matrix.api.timeline.item.event.FileMessageType
@@ -171,6 +172,7 @@ import io.element.android.libraries.matrix.api.timeline.item.event.LocationMessa
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageContent
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageFormat
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageTypeWithAttachment
+import io.element.android.libraries.matrix.api.timeline.item.event.NoticeMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.OtherMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.PollContent
 import io.element.android.libraries.matrix.api.timeline.item.event.ProfileChangeContent
@@ -178,6 +180,7 @@ import io.element.android.libraries.matrix.api.timeline.item.event.RedactedConte
 import io.element.android.libraries.matrix.api.timeline.item.event.StickerContent
 import io.element.android.libraries.matrix.api.timeline.item.event.StickerMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.TextLikeMessageType
+import io.element.android.libraries.matrix.api.timeline.item.event.TextMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.VideoMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.VoiceMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.formattedBody
@@ -953,7 +956,22 @@ class ConversationViewModel(
         val lo = (visibleLo - URL_PREVIEW_PREFETCH_WINDOW).coerceIn(0, n - 1)
         val hi = (visibleHi + URL_PREVIEW_PREFETCH_WINDOW).coerceIn(0, n - 1)
         for (i in lo..hi) {
-            val url = items[n - 1 - i].messageMetadata?.preFormattedContent?.firstPreviewUrl(requireExplicitHttps) ?: continue
+            val item = items[n - 1 - i]
+            val bundledPreviews = ((item.item as? MatrixTimelineItem.Event)?.event?.content as? MessageContent)
+                ?.type?.let {
+                    when (it) {
+                        is MessageTypeWithAttachment -> it.urlPreviews
+                        is TextLikeMessageType -> it.urlPreviews
+                        else -> null
+                    }
+                }
+            if (bundledPreviews?.any { it.hasPreview() } == true) {
+                continue
+            }
+            val url = item.messageMetadata?.preFormattedContent?.firstPreviewUrl(
+                requireExplicitHttps,
+                bundledPreviews?.mapNotNull { it.matchedUrl },
+            ) ?: continue
             provider.getStateHolder(url).onRender()
         }
     }

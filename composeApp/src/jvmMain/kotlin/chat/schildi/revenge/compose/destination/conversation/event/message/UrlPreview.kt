@@ -74,7 +74,7 @@ fun resolveUrlPreview(body: MatrixBodyParseResult, bundledPreviews: List<Bundled
             return null
         }
         // Explicit url preview
-        bundledPreviews.firstOrNull { it != BundledUrlPreview(matchedUrl = it.matchedUrl) }?.let {
+        bundledPreviews.firstOrNull { it.hasPreview() }?.let {
             return it
         }
         // No preview data but matched url exist -> use as url preview allow list
