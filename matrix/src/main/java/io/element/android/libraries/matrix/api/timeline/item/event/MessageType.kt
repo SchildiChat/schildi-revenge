@@ -25,7 +25,6 @@ sealed interface TextLikeMessageType : MessageType { // SC
     val body: String
     val formatted: FormattedBody?
     val urlPreviews: List<BundledUrlPreview>? // SC
-        get() = null
 }
 @Immutable
 sealed interface ImageLikeMessageType : MessageTypeWithAttachment { // SC
@@ -38,6 +37,8 @@ sealed interface MessageTypeWithAttachment : MessageType {
     val filename: String
     val caption: String?
     val formattedCaption: FormattedBody?
+    val urlPreviews: List<BundledUrlPreview>? // SC
+        get() = null
 
     val bestDescription: String
         get() = caption ?: filename
@@ -45,7 +46,8 @@ sealed interface MessageTypeWithAttachment : MessageType {
 
 data class EmoteMessageType(
     override val body: String,
-    override val formatted: FormattedBody?
+    override val formatted: FormattedBody?,
+    override val urlPreviews: List<BundledUrlPreview>? = null, // SC
 ) : TextLikeMessageType
 
 data class ImageMessageType(
@@ -53,7 +55,8 @@ data class ImageMessageType(
     override val caption: String?,
     override val formattedCaption: FormattedBody?,
     override val source: MediaSource,
-    override val info: ImageInfo?
+    override val info: ImageInfo?,
+    override val urlPreviews: List<BundledUrlPreview>? = null, // SC
 ) : ImageLikeMessageType
 
 // FIXME This is never used in production code.
@@ -78,6 +81,7 @@ data class AudioMessageType(
     override val formattedCaption: FormattedBody?,
     override val source: MediaSource,
     val info: AudioInfo?,
+    override val urlPreviews: List<BundledUrlPreview>? = null, // SC
 ) : MessageTypeWithAttachment
 
 data class VoiceMessageType(
@@ -87,6 +91,7 @@ data class VoiceMessageType(
     override val source: MediaSource,
     val info: AudioInfo?,
     val details: AudioDetails?,
+    override val urlPreviews: List<BundledUrlPreview>? = null, // SC
 ) : MessageTypeWithAttachment
 
 data class VideoMessageType(
@@ -94,7 +99,8 @@ data class VideoMessageType(
     override val caption: String?,
     override val formattedCaption: FormattedBody?,
     override val source: MediaSource,
-    val info: VideoInfo?
+    val info: VideoInfo?,
+    override val urlPreviews: List<BundledUrlPreview>? = null, // SC
 ) : MessageTypeWithAttachment
 
 data class FileMessageType(
@@ -102,12 +108,14 @@ data class FileMessageType(
     override val caption: String?,
     override val formattedCaption: FormattedBody?,
     override val source: MediaSource,
-    val info: FileInfo?
+    val info: FileInfo?,
+    override val urlPreviews: List<BundledUrlPreview>? = null, // SC
 ) : MessageTypeWithAttachment
 
 data class NoticeMessageType(
     override val body: String,
-    override val formatted: FormattedBody?
+    override val formatted: FormattedBody?,
+    override val urlPreviews: List<BundledUrlPreview>? = null, // SC
 ) : TextLikeMessageType
 
 data class TextMessageType(

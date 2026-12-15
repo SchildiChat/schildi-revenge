@@ -64,6 +64,7 @@ class EventMessageMapper {
                         formattedCaption = type.content.formattedCaption?.map(),
                         source = type.content.source.map(),
                         info = type.content.info?.map(),
+                        urlPreviews = type.content.urlPreviews?.map { it.map() }, // SC
                     )
                 }
                 else -> {
@@ -74,6 +75,7 @@ class EventMessageMapper {
                         source = type.content.source.map(),
                         info = type.content.info?.map(),
                         details = type.content.audio?.map(),
+                        urlPreviews = type.content.urlPreviews?.map { it.map() }, // SC
                     )
                 }
             }
@@ -85,6 +87,7 @@ class EventMessageMapper {
                 formattedCaption = type.content.formattedCaption?.map(),
                 source = type.content.source.map(),
                 info = type.content.info?.map(),
+                urlPreviews = type.content.urlPreviews?.map { it.map() }, // SC
             )
         }
         is RustMessageType.Image -> {
@@ -94,10 +97,15 @@ class EventMessageMapper {
                 formattedCaption = type.content.formattedCaption?.map(),
                 source = type.content.source.map(),
                 info = type.content.info?.map(),
+                urlPreviews = type.content.urlPreviews?.map { it.map() }, // SC
             )
         }
         is RustMessageType.Notice -> {
-            NoticeMessageType(type.content.body, type.content.formatted?.map())
+            NoticeMessageType(
+                type.content.body,
+                type.content.formatted?.map(),
+                urlPreviews = type.content.urlPreviews?.map { it.map() }, // SC
+            )
         }
         is RustMessageType.Text -> {
             TextMessageType(
@@ -107,7 +115,11 @@ class EventMessageMapper {
             )
         }
         is RustMessageType.Emote -> {
-            EmoteMessageType(type.content.body, type.content.formatted?.map())
+            EmoteMessageType(
+                type.content.body,
+                type.content.formatted?.map(),
+                urlPreviews = type.content.urlPreviews?.map { it.map() }, // SC
+            )
         }
         is RustMessageType.Video -> {
             VideoMessageType(
@@ -116,6 +128,7 @@ class EventMessageMapper {
                 formattedCaption = type.content.formattedCaption?.map(),
                 source = type.content.source.map(),
                 info = type.content.info?.map(),
+                urlPreviews = type.content.urlPreviews?.map { it.map() }, // SC
             )
         }
         is RustMessageType.Location -> {
@@ -147,6 +160,7 @@ class EventMessageMapper {
                     formattedCaption = type.content.formattedCaption?.map(),
                     source = type.content.source.map(),
                     info = type.content.info?.map(),
+                    urlPreviews = type.content.urlPreviews?.map { it.map() }, // SC
                 )
             )
         }
@@ -158,6 +172,7 @@ class EventMessageMapper {
                     formattedCaption = type.content.formattedCaption?.map(),
                     source = type.content.source.map(),
                     info = type.content.info?.map(),
+                    urlPreviews = type.content.urlPreviews?.map { it.map() }, // SC
                 )
             )
         }
@@ -169,6 +184,7 @@ class EventMessageMapper {
                     formattedCaption = type.content.formattedCaption?.map(),
                     source = type.content.source.map(),
                     info = type.content.info?.map(),
+                    urlPreviews = type.content.urlPreviews?.map { it.map() }, // SC
                 )
             )
         }
@@ -180,6 +196,7 @@ class EventMessageMapper {
                     formattedCaption = type.content.formattedCaption?.map(),
                     source = type.content.source.map(),
                     info = type.content.info?.map(),
+                    urlPreviews = type.content.urlPreviews?.map { it.map() }, // SC
                 )
             )
         }
