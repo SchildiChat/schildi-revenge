@@ -67,16 +67,31 @@ fun resolveUrlPreview(body: MatrixBodyParseResult, bundledPreviews: List<Bundled
     if (LocalMessageRenderContext.current != MessageRenderContext.NORMAL) {
         return null
     }
-    // Bundled url previews are always allowed, even if lookup is disabled, as it doesn't have
-    // the same privacy implications. Empty array indicates the message should not show any preview.
-    if (bundledPreviews != null) {
-        return bundledPreviews.firstOrNull()
+    // Prefer bundled url previews from the message if available
+    val previewableUrls = if (bundledPreviews != null) {
+        // Explicit url-preview opt-out
+        if (bundledPreviews.isEmpty()) {
+            return null
+        }
+        // Explicit url preview
+        bundledPreviews.firstOrNull { it != BundledUrlPreview(matchedUrl = it.matchedUrl) }?.let {
+            return it
+        }
+        // No preview data but matched url exist -> use as url preview allow list
+        bundledPreviews.mapNotNull { it.matchedUrl }.also {
+            if (it.isEmpty()) {
+                return null
+            }
+        }
+    } else {
+        null
     }
+
     // This will be null when url previews are disabled for this room
     val urlPreviewStateProvider = LocalUrlPreviewStateProvider.current ?: return null
     // Whether to only preview links that explicitly contain "https://" at the beginning.
     val requireExplicitHttps = ScPrefs.URL_PREVIEWS_REQUIRE_EXPLICIT_LINKS.value()
-    val previewUrl = body.firstPreviewUrl(requireExplicitHttps) ?: return null
+    val previewUrl = body.firstPreviewUrl(requireExplicitHttps, previewableUrls) ?: return null
     val previewStateHolder = remember(previewUrl, urlPreviewStateProvider) {
         urlPreviewStateProvider.getStateHolder(previewUrl)
     }
