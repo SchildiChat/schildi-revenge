@@ -24,9 +24,7 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.platform.LocalInputModeManager
 import chat.schildi.lib.preferences.ScPrefs
 import chat.schildi.revenge.actions.LocalKeyboardActionHandler
 import chat.schildi.revenge.compose.components.ContextMenuActionEntry
@@ -47,11 +45,13 @@ import chat.schildi.revenge.preferences.value
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.core.ThreadId
+import io.element.android.libraries.matrix.api.room.MessageEventType
 import io.element.android.libraries.matrix.api.timeline.item.EventThreadInfo
 import io.element.android.libraries.matrix.api.timeline.item.event.EventTimelineItem
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageContent
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageTypeWithAttachment
 import io.element.android.libraries.matrix.api.timeline.item.event.PollContent
+import io.element.android.libraries.matrix.api.timeline.item.event.UnknownContent
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
@@ -63,6 +63,7 @@ import shire.res.generated.resources.action_download_and_open
 import shire.res.generated.resources.action_edit
 import shire.res.generated.resources.action_end_poll
 import shire.res.generated.resources.action_forward
+import shire.res.generated.resources.action_jump_to_related_message
 import shire.res.generated.resources.action_jump_to_replied_to_message
 import shire.res.generated.resources.action_mark_as_read
 import shire.res.generated.resources.action_mark_as_read_type_read_marker
@@ -118,6 +119,19 @@ fun EventTimelineItem.contextMenu(
             Action.Event.JumpToRepliedTo,
             keyboardShortcut = Key.J,
         ).takeIf { messageContent?.inReplyTo != null && usesKeyboard },
+        ContextMenuActionEntry(
+            Res.string.action_jump_to_related_message.toStringHolder(),
+            rememberVectorPainter(Icons.Default.Navigation),
+            Action.Event.JumpToRelatesTo,
+            keyboardShortcut = Key.J,
+        ).takeIf {
+            when ((content as? UnknownContent)?.eventType) {
+                MessageEventType.RoomMessage, // RoomMessage but hidden is typically an edit
+                MessageEventType.RoomRedaction,
+                MessageEventType.Reaction -> true
+                else -> false
+            }
+        },
         ContextMenuActionEntry(
             Res.string.action_reply.toStringHolder(),
             rememberVectorPainter(Icons.AutoMirrored.Default.Reply),

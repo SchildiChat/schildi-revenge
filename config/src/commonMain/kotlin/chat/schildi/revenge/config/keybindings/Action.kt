@@ -295,6 +295,7 @@ sealed interface Action {
         FollowMatrixLink(aliases = listOf("followMatrixLink", "followMatrixToLink"), args = listOf(ActionArgumentOptional(ActionArgumentPrimitive.PositiveOffset))),
         Redact(aliases = listOf("rm", "del", "delete")),
         JumpToRepliedTo,
+        JumpToRelatesTo,
         DownloadFile,
         DownloadFileAndOpen,
         ToggleReactionKey(args = listOf(ActionArgumentPrimitive.Text), aliases = listOf("react")),

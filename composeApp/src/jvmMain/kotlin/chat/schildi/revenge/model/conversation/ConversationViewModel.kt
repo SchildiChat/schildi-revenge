@@ -181,6 +181,7 @@ import io.element.android.libraries.matrix.api.timeline.item.event.StickerConten
 import io.element.android.libraries.matrix.api.timeline.item.event.StickerMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.TextLikeMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.TextMessageType
+import io.element.android.libraries.matrix.api.timeline.item.event.UnknownContent
 import io.element.android.libraries.matrix.api.timeline.item.event.VideoMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.VoiceMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.formattedBody
@@ -3003,6 +3004,27 @@ class ConversationViewModel(
                             Res.string.command_event_name_reply.toStringHolder(),
                         ) {
                             inReplyTo.eventId
+                        }
+                    }
+
+                    Action.Event.JumpToRelatesTo -> {
+                        val relatesTo = event.timelineItemDebugInfoProvider().originalJson?.let {
+                            tryOrNull {
+                                val content = Json.parseToJsonElement(it)
+                                    .jsonObject["content"]?.jsonObject
+                                if ((event.content as? UnknownContent)?.eventType == MessageEventType.RoomRedaction) {
+                                    content?.get("redacts")?.jsonPrimitive?.contentOrNull
+                                } else {
+                                    content?.get("m.relates_to")?.jsonObject
+                                        ?.get("event_id")?.jsonPrimitive?.contentOrNull
+                                }
+                            }
+                        } ?: return@run ActionResult.Inapplicable
+                        jumpToMessage(
+                            action.name,
+                            relatesTo.toStringHolder(),
+                        ) {
+                            EventId(relatesTo)
                         }
                     }
 
