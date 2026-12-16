@@ -494,4 +494,20 @@
     <string name="pref_allow_empty_message_send_title">Erlaube das Senden leerer Nachrichten</string>
     <string name="pref_hide_message_authenticity_not_guaranteed_title">Verstecke Nachrichtenauthentizität kann nicht garantiert werden Warnungen</string>
     <string name="pref_hide_message_authenticity_not_guaranteed_summary">Zeige nicht das Warnsymbol neben dem Zeitstempel, wenn die Nachrichtenauthenzität nicht garantiert werden kann</string>
+    <string name="threads_title">Threads</string>
+    <string name="diagnostics_app_directories">Programmordner</string>
+    <string name="diagnostics_user_cache_dir">Nutzercache</string>
+    <string name="diagnostics_user_log_dir">Nutzerprotokolle</string>
+    <string name="diagnostics_dalvik">Dalvik</string>
+    <string name="diagnostics_native">Nativ</string>
+    <string name="diagnostics_sdk_crypto_store">Verschlüsselungsspeicher</string>
+    <string name="action_show_threads">Gesprächsstränge anzeigen</string>
+    <string name="action_open_at_recent_messages">Bei neuesten Nachrichten öffnen</string>
+    <string name="action_report_room_prompt">Raum %1$s melden?</string>
+    <string name="action_report_event_prompt">Diese Nachricht melden?</string>
+    <string name="action_report">Melden</string>
+    <string name="hint_composer_image_caption">Bilderläuterung</string>
+    <string name="hint_composer_video_caption">Videobeschreibung</string>
+    <string name="hint_room_predecessor">Vorgängerraum</string>
+    <string name="hint_federation">Föderation</string>
 </resources>
