@@ -403,6 +403,7 @@ class KeyboardActionHandler(
     private val scope: CoroutineScope,
     private val windowId: WindowId,
     private val oAuthRepo: OAuthRepo = RevengeOAUthRepo,
+    val closeCurrentScreen: () -> Boolean,
 ) {
     private val log = Logger.withTag("Nav/$windowId")
 

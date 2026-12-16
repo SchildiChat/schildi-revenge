@@ -63,17 +63,19 @@ class MainActivity : ComponentActivity() {
     private var pendingLink: String? = null
 
     private val backCallback = object : OnBackPressedCallback(true) {
-        override fun handleOnBackPressed() {
-            val holder = destinationStateHolder
-            if (isTaskRoot && holder != null && holder.state.value.destination.category != DestinationCategory.INBOX) {
-                holder.navigate(Destination.Inbox, NavigationPreference.REPLACE)
-                return
-            }
-            if (shouldRemoveTaskOnBack()) {
-                finishAndRemoveTask()
-            } else {
-                finish()
-            }
+        override fun handleOnBackPressed() = closeCurrentScreen()
+    }
+
+    private fun closeCurrentScreen() {
+        val holder = destinationStateHolder
+        if (isTaskRoot && holder != null && holder.state.value.destination.category != DestinationCategory.INBOX) {
+            holder.navigate(Destination.Inbox, NavigationPreference.REPLACE)
+            return
+        }
+        if (shouldRemoveTaskOnBack()) {
+            finishAndRemoveTask()
+        } else {
+            finish()
         }
     }
 
@@ -131,7 +133,10 @@ class MainActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
             val context = LocalContext.current
             val handler = remember(context, scope) {
-                KeyboardActionHandler(context, scope, windowId)
+                KeyboardActionHandler(context, scope, windowId) {
+                    runOnUiThread { closeCurrentScreen() }
+                    true
+                }
             }
             LaunchedEffect(handler) {
                 keyHandler = handler

@@ -105,7 +105,7 @@ class DefaultDestinationStateHolder(
         _state.value = destinationState
     }
 
-    override fun closeScreen(keyHandler: KeyboardActionHandler) = keyHandler.closeWindow()
+    override fun closeScreen(keyHandler: KeyboardActionHandler) = keyHandler.closeCurrentScreen()
 
     override fun publishTitle(titleOverride: ComposableStringHolder?, verifyDestination: (Destination) -> Boolean) {
         _state.update {

@@ -323,7 +323,9 @@ object UiState {
 
         // Initialize the desktop lifecycle callback and headless keyboard handler
         this.exitApplication = exitApplication
-        headlessKeyboardActionHandler = KeyboardActionHandler(platformGlobalContext, GlobalActionsScope, HEADLESS_WINDOW_ID)
+        headlessKeyboardActionHandler = KeyboardActionHandler(platformGlobalContext, GlobalActionsScope, HEADLESS_WINDOW_ID) {
+            false
+        }
         platformWindowManager.setMinimized(startInTray)
 
         // Block until vsync is set up, since we need to set it before opening windows
