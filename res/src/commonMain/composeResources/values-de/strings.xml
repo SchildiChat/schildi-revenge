@@ -510,4 +510,6 @@
     <string name="hint_composer_video_caption">Videobeschreibung</string>
     <string name="hint_room_predecessor">Vorgängerraum</string>
     <string name="hint_federation">Föderation</string>
+    <string name="room_type_space">Space</string>
+    <string name="pref_category_spaces">Spaces</string>
 </resources>
