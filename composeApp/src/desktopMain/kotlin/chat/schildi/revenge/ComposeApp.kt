@@ -24,6 +24,7 @@ import chat.schildi.lib.preferences.ScPrefs
 import chat.schildi.revenge.preferences.value
 import chat.schildi.revenge.actions.KeyboardActionHandler
 import chat.schildi.revenge.actions.LocalKeyboardActionHandler
+import chat.schildi.revenge.actions.layoutKeyDispatcher
 import chat.schildi.revenge.compose.WindowContent
 import chat.schildi.revenge.compose.components.LocalWindowDiagnostics
 import chat.schildi.revenge.compose.components.WindowDiagnostics
@@ -38,6 +39,7 @@ import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.painterResource
 import shire.res.generated.resources.Res
 import shire.res.generated.resources.ic_launcher
+import java.awt.KeyboardFocusManager
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 
@@ -49,6 +51,11 @@ object ComposeApp {
         SyncingNotificationProcessor.observeNotifications()
         RevengeDeviceVerificationProvider.observe()
         application(exitProcessOnExit = false) {
+            DisposableEffect(Unit) {
+                val focusManager = KeyboardFocusManager.getCurrentKeyboardFocusManager()
+                focusManager.addKeyEventDispatcher(layoutKeyDispatcher)
+                onDispose { focusManager.removeKeyEventDispatcher(layoutKeyDispatcher) }
+            }
             // Blocking initialization
             remember {
                 UiState.initializeWith(
