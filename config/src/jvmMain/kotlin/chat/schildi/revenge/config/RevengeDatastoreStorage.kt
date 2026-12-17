@@ -7,11 +7,15 @@ import androidx.datastore.core.StorageConnection
 import androidx.datastore.core.WriteScope
 import androidx.datastore.core.createSingleProcessCoordinator
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -23,6 +27,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
+import co.touchlab.kermit.Logger
 import kotlinx.coroutines.isActive
 import java.io.File
 import java.nio.file.ClosedWatchServiceException
@@ -36,6 +41,7 @@ import java.nio.file.StandardCopyOption
 import java.nio.file.WatchEvent
 import java.nio.file.WatchKey
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * An InterProcessCoordinator that emits update notifications whenever the backing file
@@ -52,7 +58,8 @@ internal class FileWatchingCoordinator(
 
     override val updateNotifications: Flow<Unit> = _updates
 
-    private val watchJob = scope.launch {
+    @OptIn(FlowPreview::class)
+    private val watchJob = flow {
         val dir = target.parent
         val ws = FileSystems.getDefault().newWatchService()
         try {
@@ -61,15 +68,10 @@ internal class FileWatchingCoordinator(
                 dir.register(ws, ENTRY_CREATE, ENTRY_MODIFY, ENTRY_DELETE)
             } catch (_: Throwable) {
                 // If registration fails, bail out silently
-                return@launch
+                return@flow
             }
 
-            fun emitUpdate() {
-                version.incrementAndGet()
-                _updates.tryEmit(Unit)
-            }
-
-            while (isActive) {
+            while (currentCoroutineContext().isActive) {
                 val key: WatchKey = try {
                     runInterruptible {
                         ws.take()
@@ -94,7 +96,7 @@ internal class FileWatchingCoordinator(
                 }
                 // Reset key; if invalid, watcher is closed
                 val valid = key.reset()
-                if (relevant) emitUpdate()
+                if (relevant) emit(Unit)
                 if (!valid) break
             }
         } finally {
@@ -102,7 +104,9 @@ internal class FileWatchingCoordinator(
                 ws.close()
             } catch (_: Throwable) {}
         }
-    }
+    }.debounce(200.milliseconds)
+        .onEach { incrementAndGetVersion() }
+        .launchIn(scope)
 
     // InterProcessCoordinator API
     override suspend fun getVersion(): Int = version.get()
@@ -145,6 +149,8 @@ internal class RevengeStorageConnection(
     private val path: String,
     scope: CoroutineScope,
 ) : StorageConnection<Preferences> {
+    private val log = Logger.withTag("RevengeStorageConnection")
+
     // Replace single-process coordinator with file watching coordinator to observe external changes
     private val watcher: FileWatchingCoordinator? = try {
         FileWatchingCoordinator(File(path).toPath(), scope)
@@ -216,7 +222,8 @@ internal class RevengeStorageConnection(
                 }
             }
             prefs
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            log.e("Failed to read preferences from ${file.name}, using defaults", e)
             emptyPreferences()
         }
     }
