@@ -67,6 +67,7 @@ sealed interface Action {
         CloseWindow(aliases = listOf("close")),
         CloseWindowUnlessLast,
         CloseDestination,
+        CloseInnerDestination,
     }
     enum class NavigationItem(
         override val aliases: kotlin.collections.List<String> = emptyList(),

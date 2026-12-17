@@ -99,7 +99,12 @@ object ComposeApp {
                             }
                             val scope = rememberCoroutineScope()
                             val keyHandler = remember {
-                                KeyboardActionHandler(PlatformContext.INSTANCE, scope, windowState.windowId) {
+                                KeyboardActionHandler(
+                                    PlatformContext.INSTANCE,
+                                    scope,
+                                    windowState.windowId,
+                                    windowState.destinationHolder,
+                                ) {
                                     UiState.closeWindow(windowState.windowId)
                                 }
                             }

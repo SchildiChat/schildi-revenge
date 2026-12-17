@@ -238,6 +238,9 @@ sealed interface Destination {
         override val category = DestinationCategory.SETTINGS
         @Transient
         override val title = StringResourceHolder(Res.string.hint_settings)
+        override fun accessDestinationStateHolders() = listOf(root, details)
+        override fun closeWrappedDestination(holder: DestinationStateHolder) =
+            details.replaceWithPlaceholder(MultiPaneSettingsPlaceholder)
     }
 
     @Serializable
@@ -337,9 +340,19 @@ sealed interface Destination {
         override val title = StringResourceHolder(Res.string.push_history_title)
     }
 
-    sealed interface Split : Destination {
+    sealed interface WrappingDestination : Destination {
+        fun accessDestinationStateHolders(): List<DestinationStateHolder>
+        fun closeWrappedDestination(holder: DestinationStateHolder): Boolean
+    }
+
+    sealed interface Split : WrappingDestination {
         val primary: DestinationStateHolder
         val secondary: DestinationStateHolder
+        override fun accessDestinationStateHolders() = listOf(primary, secondary)
+        override fun closeWrappedDestination(holder: DestinationStateHolder): Boolean {
+            holder.replaceWith(primary.state.value)
+            return true
+        }
     }
 
     @Serializable
@@ -366,7 +379,7 @@ sealed interface Destination {
         override val title = null
     }
 
-    sealed interface MultiPane : Destination
+    sealed interface MultiPane : WrappingDestination
     sealed interface MultiPanePlaceholder : Destination
 
     @Serializable
@@ -402,6 +415,9 @@ sealed interface Destination {
         override val destinationId = DestinationEnum.InboxConversationSplit
         override val category = DestinationCategory.INBOX
         override val title = null
+        override fun accessDestinationStateHolders() = listOf(inbox, conversation)
+        override fun closeWrappedDestination(holder: DestinationStateHolder) =
+            conversation.replaceWithPlaceholder(MultiPaneConversationPlaceholder)
     }
 
     @Serializable
@@ -420,6 +436,9 @@ sealed interface Destination {
         override val destinationId = DestinationEnum.ConversationDetailsSplit
         override val category = DestinationCategory.CONVERSATION
         override val title = null
+        override fun accessDestinationStateHolders() = listOf(conversation, details)
+        override fun closeWrappedDestination(holder: DestinationStateHolder) =
+            details.replaceWithPlaceholder(MultiPaneRoomInfoPlaceholder)
     }
 
     @Serializable
@@ -438,6 +457,9 @@ sealed interface Destination {
         override val destinationId = DestinationEnum.SpaceDiscoveryDetailsSplit
         override val category = DestinationCategory.CONVERSATION
         override val title = null
+        override fun accessDestinationStateHolders() = listOf(spaceDiscovery, details)
+        override fun closeWrappedDestination(holder: DestinationStateHolder) =
+            details.replaceWithPlaceholder(MultiPaneRoomInfoPlaceholder)
     }
 
     companion object {
@@ -445,6 +467,12 @@ sealed interface Destination {
             Json.decodeFromString<Destination>(destination)
         }
     }
+}
+
+private fun DestinationStateHolder.replaceWithPlaceholder(placeholder: Destination.MultiPanePlaceholder): Boolean {
+    if (state.value.destination is Destination.MultiPanePlaceholder) return false
+    navigate(placeholder, NavigationPreference.REPLACE)
+    return true
 }
 
 fun Destination.serializedToString() = Json.encodeToString(this)

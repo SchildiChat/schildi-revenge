@@ -323,7 +323,12 @@ object UiState {
 
         // Initialize the desktop lifecycle callback and headless keyboard handler
         this.exitApplication = exitApplication
-        headlessKeyboardActionHandler = KeyboardActionHandler(platformGlobalContext, GlobalActionsScope, HEADLESS_WINDOW_ID) {
+        headlessKeyboardActionHandler = KeyboardActionHandler(
+            platformGlobalContext,
+            GlobalActionsScope,
+            HEADLESS_WINDOW_ID,
+            null,
+        ) {
             false
         }
         platformWindowManager.setMinimized(startInTray)

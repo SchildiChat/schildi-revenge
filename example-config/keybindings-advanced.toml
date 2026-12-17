@@ -5,7 +5,7 @@ global = [
     { key = "S", shift = true, action = "ToggleSetting", args = ["RENDER_SPACE_ORDER_KEYS"] },
     { key = "T", ctrl = true, action = "SetSetting", args = ["THEME_FOLLOW_SYSTEM", "false"], chain = true },
     { key = "T", ctrl = true, action = "ToggleSetting", args = ["THEME_DARK"] },
-    { key = "T", ctrl = true, shift = true, action = "ToggleSetting", args = ["THREAD_REPLIES_IN_MAIN_TIMELINE"] },
+    { key = "T", shift = true, action = "ToggleSetting", args = ["THREAD_REPLIES_IN_MAIN_TIMELINE"] },
     { key = "S", ctrl = true, action = "ToggleSetting", args = ["RENDER_SCALE", "1.8", "1.0"], notDestinations = ["Conversation", "ConversationThread" ] },
     { key = "U", ctrl = true, action = "ToggleSetting", args = ["SORT_BY_UNREAD"], destinations = ["Inbox"] },
     { key = "H", ctrl = true, action = "ToggleSetting", args = ["VIEW_HIDDEN_EVENTS"], destinations = ["Conversation", "ConversationThread", "ConversationPins"] },
@@ -46,9 +46,9 @@ inbox = [
     { key = "I", action = "NavigateSpaceRelative", args = ["1"] },
     { key = "T", action = "ToggleSpaceExpanded" },
     { key = "Zero", action = "SelectSpace", args = ["0"] },
-    { key = "Equals", shift = true, action = "SelectSpaceIfNotHidden", args = ["notif"] },
-    { key = "Equals", shift = true, action = "SelectSpace", args = ["unread"] },
-    { key = "Equals", shift = true, action = "SelectSpace", args = ["notif"] },
+    { key = "Equals", action = "SelectSpaceIfNotHidden", args = ["notif"] },
+    { key = "Equals", action = "SelectSpace", args = ["unread"] },
+    { key = "Equals", action = "SelectSpace", args = ["notif"] },
     { key = "D", action = "SelectSpace", args = ["dm"] },
 ]
 room = [
@@ -111,6 +111,8 @@ event = [
     { key = "Four", ctrl = true, action = "ToggleReactionIndex", args = ["3"] },
     { key = "Five", ctrl = true, action = "ToggleReactionIndex", args = ["4"] },
     { key = "Six", ctrl = true, action = "ToggleReactionIndex", args = ["5"] },
+    { key = "V", action = "RevealMedia" },
+    { key = "V", shift = true, action = "HideMedia" },
     { key = "V", action = "ToggleDetails" },
 ]
 user = []
@@ -126,8 +128,10 @@ navigation = [
     { key = "L", ctrl = true, action = "NavigateAuto", args = ["reactions"], destinations = ["Conversation", "ConversationThread", "ConversationPins"] },
     { key = "L", shift = true, ctrl = true, action = "NavigateAuto", args = ["readReceipts"], destinations = ["Conversation", "ConversationThread", "ConversationPins"] },
     { key = "U", ctrl = true, action = "NavigateAuto", args = ["user"], destinations = ["Conversation", "ConversationThread", "ConversationPins", "RoomMembers", "MessageReactions", "MessageReadReceipts"] },
-    { key = "T", shift = true, action = "NavigateAuto", args = ["thread"], destinations = ["Conversation"] },
+    { key = "T", action = "NavigateAuto", args = ["thread"], destinations = ["Conversation"] },
+    { key = "T", shift = true, ctrl = true, action = "NavigateAuto", args = ["threads"], destinations = ["Conversation"] },
     { key = "P", shift = true, action = "NavigateAuto", args = ["pinnedMessages"], destinations = ["Conversation"] },
+    { key = "X", action = "CloseInnerDestination" },
     { key = "X", action = "CloseWindowUnlessLast" },
     { key = "X", action = "NavigateCurrent", args = ["InboxConversationSplit"], notDestinations = ["InboxConversationSplit", "Inbox"] },
     { key = "F", alt = true, action = "CloseWindowUnlessLast", destinations = ["Conversation", "ConversationThread", "ConversationPins"] },
@@ -150,8 +154,9 @@ editAble = [
 imageEditAble = [
     { key = "P", action = "PasteFromClipboard" },
     { key = "V", ctrl = true, action = "PasteFromClipboard" },
-    { key = "X", action = "DiscardEdit" },
+    { key = "Escape", shift = true, action = "DiscardEdit" },
     { key = "Enter", ctrl = true, action = "SaveEdit" },
+    { key = "D", action = "Clear" },
 ]
 focus = [
     { key = "A", action = "OpenContextMenu" },
@@ -185,11 +190,10 @@ list = [
     { key = "G", action = "ScrollToStart", chain = true },
     { key = "G", ctrl = true, action = "ScrollToTop", chain = true },
     { key = "G", shift = true, action = "ScrollToBottom", chain = true },
-    { key = "E", shift = true, action = "AnimateScrollByPage", args = ["-0.5"] },
-    { key = "N", shift = true, action = "AnimateScrollByPage", args = ["0.5"] },
+    { key = "E", shift = true, action = "AnimateScrollByPage", args = ["-0.3"] },
+    { key = "N", shift = true, action = "AnimateScrollByPage", args = ["0.3"] },
 ]
 split = [
     { key = "Q", ctrl = true, action = "Unsplit" },
     { key = "L", action = "Unsplit" },
-    { key = "X", action = "Unsplit" },
 ]

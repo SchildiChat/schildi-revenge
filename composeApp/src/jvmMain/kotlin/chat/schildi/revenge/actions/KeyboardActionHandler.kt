@@ -402,6 +402,7 @@ class KeyboardActionHandler(
     private val platformContext: PlatformContext,
     private val scope: CoroutineScope,
     private val windowId: WindowId,
+    private val rootDestinationStateHolder: DestinationStateHolder?,
     private val oAuthRepo: OAuthRepo = RevengeOAUthRepo,
     val closeCurrentScreen: () -> Boolean,
 ) {
@@ -1980,7 +1981,16 @@ class KeyboardActionHandler(
                         ?.orActionInapplicable()
                         ?: ActionResult.Inapplicable
                 }
+                Action.Navigation.CloseInnerDestination -> {
+                    (rootDestinationStateHolder?.closeInnerDestination() == true).orActionInapplicable()
+                }
             }
+        }
+
+        private fun DestinationStateHolder.closeInnerDestination(): Boolean {
+            val destination = state.value.destination as? Destination.WrappingDestination ?: return false
+            return destination.accessDestinationStateHolders().asReversed().any { it.closeInnerDestination() } ||
+                destination.closeWrappedDestination(this)
         }
     }
 

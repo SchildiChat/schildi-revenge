@@ -133,7 +133,7 @@ class MainActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
             val context = LocalContext.current
             val handler = remember(context, scope) {
-                KeyboardActionHandler(context, scope, windowId) {
+                KeyboardActionHandler(context, scope, windowId, destinationStateHolder) {
                     runOnUiThread { closeCurrentScreen() }
                     true
                 }
