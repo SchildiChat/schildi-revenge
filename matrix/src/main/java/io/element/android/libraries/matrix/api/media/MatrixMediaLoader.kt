@@ -8,6 +8,7 @@
 
 package io.element.android.libraries.matrix.api.media
 
+import io.element.android.libraries.matrix.api.core.ProgressCallback
 import java.io.File
 
 /**
@@ -18,9 +19,10 @@ interface MatrixMediaLoader {
 
     /**
      * @param source to fetch the content for.
+     * @param progressCallback optional callback to be notified of the download progress.
      * @return a [Result] of ByteArray. It contains the binary data for the media.
      */
-    suspend fun loadMediaContent(source: MediaSource): Result<ByteArray>
+    suspend fun loadMediaContent(source: MediaSource, progressCallback: ProgressCallback? = null): Result<ByteArray>
 
     /**
      * @param source to fetch the data for.
@@ -35,6 +37,7 @@ interface MatrixMediaLoader {
      * @param mimeType: optional mime type.
      * @param filename: optional String which will be used to name the file.
      * @param useCache: if true, the rust sdk will cache the media in its store.
+     * @param progressCallback: optional callback to be notified of the download progress.
      * @return a [Result] of [MediaFile]
      */
     suspend fun downloadMediaFile(
@@ -42,5 +45,6 @@ interface MatrixMediaLoader {
         mimeType: String?,
         filename: String?,
         useCache: Boolean = true,
+        progressCallback: ProgressCallback? = null,
     ): Result<MediaFile>
 }

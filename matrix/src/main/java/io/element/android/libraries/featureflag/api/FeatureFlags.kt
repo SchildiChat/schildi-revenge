@@ -5,4 +5,5 @@ object FeatureFlags {
     object Threads : Feature { override val defaultValue = false }
     object OnlySignedDeviceIsolationMode : Feature { override val defaultValue = false }
     object MessageSearch : Feature { override val defaultValue = false }
+    object MatrixSchemeLinks : Feature { override val defaultValue = false }
 }

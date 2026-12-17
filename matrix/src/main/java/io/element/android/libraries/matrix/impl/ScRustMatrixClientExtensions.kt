@@ -29,7 +29,7 @@ fun mapRustAccountDataRawEvent(event: org.matrix.rustcomponents.sdk.AccountDataR
     content = event.content,
 )
 
-fun org.matrix.rustcomponents.sdk.MutualRoomsResponse.map() = MutualRoomsPagedInfo(
+fun org.matrix.rustcomponents.sdk.MutualRooms.map() = MutualRoomsPagedInfo(
     count = count.toLong(),
     joined = joined.map(::RoomId),
     nextBatch = nextBatch,

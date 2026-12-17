@@ -29,6 +29,7 @@ interface Feature {
      * Calculate the default value of the feature (enabled or disabled) given a [BuildMeta].
      */
     val defaultValue: /*(BuildMeta) ->*/ Boolean
+    fun defaultValue(buildMeta: BuildMeta) = defaultValue
 
     /**
      * Whether the feature is finished or not.
