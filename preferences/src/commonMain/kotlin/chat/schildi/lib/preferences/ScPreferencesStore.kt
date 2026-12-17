@@ -11,7 +11,6 @@ interface ScPreferencesStore {
     fun isEnabledFlow(scPref: AbstractScPref): Flow<Boolean>
     fun <T>getCachedOrDefaultValue(scPref: ScPref<T>): T
     suspend fun reset()
-    suspend fun prefetch()
 
     fun <T> combinedSettingFlow(transform: ((ScPref<*>) -> Any?) -> T): Flow<T> = combinedSettingValueAndEnabledFlow { getPref, _ ->
         transform(getPref)

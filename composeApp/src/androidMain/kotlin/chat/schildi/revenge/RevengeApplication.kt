@@ -6,7 +6,6 @@ import ca.gosyer.appdirs.impl.attachAppDirs
 import chat.schildi.revenge.glue.AndroidSyncOrchestrationAppStateProvider
 import chat.schildi.revenge.model.DraftRepo
 import chat.schildi.revenge.notification.AndroidNotifier
-import chat.schildi.revenge.preferences.RevengePrefs
 import chat.schildi.revenge.push.AndroidPushRegistrationHandler
 import chat.schildi.revenge.util.ExternalViewCache
 import co.touchlab.kermit.Logger
@@ -68,9 +67,6 @@ class RevengeApplication : Application() {
             useLightweightTokioRuntime = false,
         )
 
-        initScope.launch {
-            RevengePrefs.prefetch()
-        }
         initScope.launch {
             AndroidNotifier.launchCreateNotificationChannelsLoop(initScope, this@RevengeApplication)
         }

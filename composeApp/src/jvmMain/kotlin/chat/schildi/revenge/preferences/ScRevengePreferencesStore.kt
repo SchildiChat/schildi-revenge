@@ -13,7 +13,6 @@ import chat.schildi.lib.preferences.ScPrefContainer
 import chat.schildi.lib.preferences.ScPreferencesStore
 import chat.schildi.lib.preferences.ScPrefs
 import chat.schildi.lib.preferences.findPreference
-import chat.schildi.lib.preferences.forEachPreference
 import chat.schildi.revenge.ScCoroutines
 import chat.schildi.revenge.UiState
 import chat.schildi.revenge.actions.ActionContext
@@ -27,14 +26,16 @@ import chat.schildi.revenge.config.ScAppDirs
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import shire.res.generated.resources.Res
 import shire.res.generated.resources.command_setting_set_to
 import java.io.File
-import kotlin.collections.set
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 
@@ -53,22 +54,18 @@ class DefaultScPreferencesStore() : ScRevengePreferencesStore {
         it.mkdirs()
     }
     private val storeFile = File(dataDir, "preferences.toml")
+    private val scope = ScCoroutines.scope(Dispatchers.IO, "ScPrefStore")
     private val store = DataStoreFactory.create(
-        RevengeDatastoreStorage(
-            storeFile.path,
-            ScCoroutines.scope(Dispatchers.IO, "ScPrefStore"),
-        )
+        RevengeDatastoreStorage(storeFile.path, scope)
     )
-
-    // When listening to the settings flow, we want an appropriate initial value
-    private val settingsCache = mutableMapOf<String, Any>()
+    private val settingsCache = store.data.stateIn(scope, SharingStarted.Eagerly, null)
+    private val settings = settingsCache.filterNotNull()
 
     override suspend fun <T>setSetting(scPref: ScPref<T>, value: T) {
         val key = scPref.key ?: return
         store.edit { prefs ->
             prefs[key] = value
         }
-        cacheSetting(scPref, value)
         if (scPref.requiresWindowRecreation) {
             UiState.recreateUi()
         }
@@ -79,7 +76,6 @@ class DefaultScPreferencesStore() : ScRevengePreferencesStore {
         store.edit { prefs ->
             prefs.minusAssign(key)
         }
-        cacheSetting(scPref, null)
     }
 
     override suspend fun <T>setSettingTypesafe(scPref: ScPref<T>, value: Any?) {
@@ -91,30 +87,25 @@ class DefaultScPreferencesStore() : ScRevengePreferencesStore {
         setSetting(scPref, v)
     }
 
+    private fun <T> Preferences.valueOf(scPref: ScPref<T>): T {
+        val key = scPref.key ?: return scPref.defaultValue
+        val disabledValue = scPref.disabledValue
+        if (disabledValue != null && !isEnabled(this, scPref)) return disabledValue
+        return this[key] ?: scPref.defaultValue
+    }
+
+    // A completed edit may not have reached the shared snapshot yet.
+    override suspend fun <T> getSetting(scPref: ScPref<T>): T = store.data.first().valueOf(scPref)
+
     override fun <T> settingFlow(scPref: ScPref<T>): Flow<T> {
-        val key = scPref.key ?: return emptyFlow()
-        return store.data.map { prefs ->
-            val disabledValue = scPref.disabledValue
-            if (isEnabled(prefs, scPref) || disabledValue == null) {
-                prefs[key] ?: scPref.defaultValue
-            } else {
-                disabledValue
-            }
-        }
+        if (scPref.key == null) return emptyFlow()
+        return settings.map { it.valueOf(scPref) }
     }
 
     override fun <T> combinedSettingValueAndEnabledFlow(transform: ((ScPref<*>) -> Any?, (ScPref<*>) -> Boolean) -> T): Flow<T> {
-        return store.data.map {  prefs ->
+        return settings.map { prefs ->
             transform(
-                { scPref ->
-                    val key = scPref.key ?: return@transform scPref.defaultValue
-                    val disabledValue = scPref.disabledValue
-                    if (isEnabled(prefs, scPref) || disabledValue == null) {
-                        prefs[key] ?: scPref.defaultValue
-                    } else {
-                        disabledValue
-                    }
-                },
+                { scPref -> prefs.valueOf(scPref) },
                 { scPref ->
                     isEnabled(prefs, scPref)
                 }
@@ -124,11 +115,11 @@ class DefaultScPreferencesStore() : ScRevengePreferencesStore {
 
     override fun <T>getCachedOrDefaultValue(scPref: ScPref<T>): T {
         if (!scPref.supportedOnPlatform) return scPref.disabledValue ?: scPref.defaultValue
-        return scPref.ensureType(settingsCache[scPref.sKey]) ?: scPref.defaultValue
+        return scPref.ensureType(settingsCache.value?.valueOf(scPref)) ?: scPref.defaultValue
     }
 
     override fun isEnabledFlow(scPref: AbstractScPref): Flow<Boolean> {
-        return store.data.map { prefs ->
+        return settings.map { prefs ->
             isEnabled(prefs, scPref)
         }
     }
@@ -141,25 +132,6 @@ class DefaultScPreferencesStore() : ScRevengePreferencesStore {
 
     override suspend fun reset() {
         store.edit { it.clear() }
-        settingsCache.clear()
-    }
-
-    override suspend fun prefetch() {
-        store.data.firstOrNull()?.let { data ->
-            ScPrefs.rootPrefs.forEachPreference { pref ->
-                val key = pref.key ?: return@forEachPreference
-                cacheSetting(pref, data[key])
-            }
-        }
-    }
-
-    private fun cacheSetting(scPref: ScPref<*>, value: Any?) {
-        val v = scPref.ensureType(value)
-        if (v == null) {
-            settingsCache.remove(scPref.sKey)
-        } else {
-            settingsCache[scPref.sKey] = v
-        }
     }
 
     override suspend fun handleSetAction(context: ActionContext?, args: List<String>): ActionResult {
