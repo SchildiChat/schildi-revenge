@@ -1368,6 +1368,7 @@ class KeyboardActionHandler(
         }
         override fun closeWindow() = this@KeyboardActionHandler.closeWindow()
         override fun closeDestination(): Boolean = destinationStateHolder?.closeScreen(this@KeyboardActionHandler) ?: closeWindow()
+        override fun clearSearch(): Boolean = this@KeyboardActionHandler.clearSearch()
         override val focused = focused
         override val criticalActionRequiresConfirmation = criticalActionRequiresConfirmation
         override val keybindingConfig = keybindingConfig
@@ -2942,8 +2943,13 @@ class KeyboardActionHandler(
         }
     }
 
-    fun clearSearch() {
-        updateMode { KeyboardActionMode.Navigation }
+    fun clearSearch(): Boolean {
+        var wasSearch = false
+        updateMode {
+            wasSearch = it.asSearchMode() != null
+            KeyboardActionMode.Navigation
+        }
+        return wasSearch
     }
 
     private fun handleSearchUpdate(
@@ -3955,6 +3961,7 @@ interface ActionContext {
     suspend fun onAsyncActionResult(result: ActionResult)
     fun closeWindow(): Boolean
     fun closeDestination(): Boolean
+    fun clearSearch(): Boolean
     val currentDestinationType: DestinationEnum?
     val destinationStateHolder: DestinationStateHolder?
     val keybindingConfig: KeybindingConfig?

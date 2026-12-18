@@ -155,7 +155,7 @@ fun ConversationScreen(
         val contentHeight = maxHeight
         val density = LocalDensity.current
 
-        val timelineItems = viewModel.timelineItems.collectAsState().value
+        val timelineItems = viewModel.timelineItemsState.collectAsState().value?.items
         val debugLines = if (ScPrefs.SHOW_DEV_INFOS.value()) {
             viewModel.debugLines.collectAsState().value
         } else {

@@ -318,6 +318,7 @@ sealed interface Action {
         RemovePollVoteByIndex(args = listOf(ActionArgumentPrimitive.Index), aliases = listOf("unvote")),
         PollEnd(args = listOf(ActionArgumentOptional(ActionArgumentPrimitive.Text)), aliases = listOf("endPoll")),
         ReportMessage(args = listOf(ActionArgumentPrimitive.Reason)),
+        FocusEvent,
     }
     enum class User(
         override val aliases: kotlin.collections.List<String> = emptyList(),

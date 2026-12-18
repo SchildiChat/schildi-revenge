@@ -188,6 +188,7 @@ import io.element.android.libraries.matrix.api.timeline.item.event.formattedBody
 import io.element.android.libraries.matrix.api.timeline.item.event.getDisambiguatedDisplayName
 import io.element.android.libraries.matrix.api.timeline.item.event.toEventOrTransactionId
 import io.element.android.libraries.matrix.api.timeline.item.virtual.VirtualTimelineItem
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentHashMapOf
 import kotlinx.collections.immutable.persistentListOf
@@ -874,7 +875,12 @@ class ConversationViewModel(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), persistentMapOf())
 
-    val timelineItems = combine(
+    data class TimelineItemsFilteredState(
+        val items: ImmutableList<ScTimelineItem>?,
+        val query: String?,
+    )
+
+    val timelineItemsState = combine(
         rawTimelineItems,
         searchQuery
     ) { items, query ->
@@ -915,7 +921,9 @@ class ConversationViewModel(
             }
         }?.map {
             it.toScTimelineItem(MessageFormatDefaults.parser, MessageFormatDefaults.parseStyle)
-        }?.toPersistentList()
+        }?.toPersistentList().let {
+            TimelineItemsFilteredState(it, query)
+        }
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Lazily, null)
 
@@ -932,8 +940,10 @@ class ConversationViewModel(
         }
     val backwardPaginationStatus = activeTimeline.flatMapLatest { it?.backwardPaginationStatus ?: flowOf(null) }
 
+    fun isSearchActive() = !searchQuery.value.isNullOrBlank()
+
     fun trackSeenMessage(eventId: EventId, renderedItems: List<ScTimelineItem>) {
-        if (!searchQuery.value.isNullOrBlank()) return
+        if (isSearchActive()) return
         if (!hasSeenUnreadLine.value && scPreferencesStore.getCachedOrDefaultValue(ScPrefs.ONLY_MARK_READ_WHEN_FULLY_READ)) return
         val currentIndex = renderedItems.indexOfFirst { (it.item as? MatrixTimelineItem.Event)?.eventId == eventId }
         if (currentIndex < 0) return
@@ -950,7 +960,7 @@ class ConversationViewModel(
 
     fun prefetchUrlPreviews(visibleLo: Int, visibleHi: Int) {
         val provider = urlPreviewStateProvider.value ?: return
-        val items = timelineItems.value ?: return
+        val items = timelineItemsState.value?.items ?: return
         val n = items.size
         if (n == 0) return
         val requireExplicitHttps = scPreferencesStore.getCachedOrDefaultValue(ScPrefs.URL_PREVIEWS_REQUIRE_EXPLICIT_LINKS)
@@ -2116,10 +2126,17 @@ class ConversationViewModel(
 
                 Action.Conversation.JumpToEventId -> {
                     val eventId = EventId(args.firstOrNull().orActionValidationError())
+                    val clearSearch = isSearchActive()
+                    if (clearSearch) {
+                        context.clearSearch()
+                    }
                     jumpToMessage(
                         actionName = action.name,
                         eventName = Res.string.command_copy_name_event_id.toStringHolder(),
                     ) {
+                        if (clearSearch) {
+                            timelineItemsState.first { it?.query.isNullOrBlank() }
+                        }
                         eventId
                     }
                 }
@@ -2403,8 +2420,8 @@ class ConversationViewModel(
 
     private fun ActionContext.jumpToMessage(
         actionName: String,
-        eventName: ComposableStringHolder,
-        appMessageId: String = "jumpTo",
+        eventName: ComposableStringHolder?,
+        appMessageId: String? = "jumpTo",
         getEventId: suspend () -> EventId?,
     ): ActionResult = launchActionAsync(
         actionName,
@@ -2412,25 +2429,29 @@ class ConversationViewModel(
         Dispatchers.IO,
         appMessageId,
     ) {
-        publishMessage(
-            AppMessage(
-                StringResourceHolder(Res.string.command_loading_event, eventName),
-                uniqueId = appMessageId,
-                autoDismissDuration = null,
-            )
-        )
-        getEventId()?.let { eventId ->
+        if (appMessageId != null && eventName != null) {
             publishMessage(
                 AppMessage(
-                    StringResourceHolder(Res.string.command_loading_timeline_at, eventName),
+                    StringResourceHolder(Res.string.command_loading_event, eventName),
                     uniqueId = appMessageId,
                     autoDismissDuration = null,
                 )
             )
-            focusOnEvent(eventId).toActionResult().also {
-                dismissMessage(appMessageId)
+        }
+        getEventId()?.let { eventId ->
+            if (appMessageId != null && eventName != null) {
+                publishMessage(
+                    AppMessage(
+                        StringResourceHolder(Res.string.command_loading_timeline_at, eventName),
+                        uniqueId = appMessageId,
+                        autoDismissDuration = null,
+                    )
+                )
             }
-        } ?: ActionResult.Failure("Could not find ${eventName.renderSuspend()}")
+            focusOnEvent(eventId).toActionResult().also {
+                appMessageId?.let(::dismissMessage)
+            }
+        } ?: ActionResult.Failure("Could not find ${eventName?.renderSuspend() ?: "jump target"}")
     }
 
     private fun ActionContext.redactWithConfirmation(
@@ -2482,7 +2503,7 @@ class ConversationViewModel(
             log.e("No timeline controller to execute action")
             return Result.failure(RuntimeException("No TimelineController available"))
         }
-        val timelineItems = timelineItems.value
+        val timelineItems = timelineItemsState.value?.items
         if (timelineItems != null) {
             if (timelineItems.any { item -> (item.item as? MatrixTimelineItem.Event)?.eventId == eventId }) {
                 log.d { "Skip rebuilding timeline, focus item is already in current timeline" }
@@ -3232,6 +3253,19 @@ class ConversationViewModel(
                             ) {
                                 room.reportContent(eventId, reason, blockUserId = null).toActionResult(notifySuccess = true)
                             }
+                        }
+                    }
+                    Action.Event.FocusEvent -> {
+                        eventId ?: return@run ActionResult.Inapplicable
+                        val clearSearch = isSearchActive()
+                        if (clearSearch) {
+                            context.clearSearch()
+                        }
+                        jumpToMessage(action.name, null) {
+                            if (clearSearch) {
+                                timelineItemsState.first { it?.query.isNullOrBlank() }
+                            }
+                            eventId
                         }
                     }
                 }

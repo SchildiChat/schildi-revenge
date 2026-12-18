@@ -186,6 +186,15 @@ private fun eventClickAction(
         null
     }
     return remember(viewModel, context, event, mediaPolicy) {
+        if (viewModel.isSearchActive()) {
+            event.eventId?.let { eventId ->
+                return@remember InteractionAction.HandleAction(
+                    focusId,
+                    Action.Conversation.JumpToEventId,
+                    listOf(eventId.value),
+                )
+            }
+        }
         when (val content = event.content) {
             is MessageContent -> {
                 when (val type = content.type) {
