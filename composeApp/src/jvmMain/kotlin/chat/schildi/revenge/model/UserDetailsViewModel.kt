@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import chat.schildi.revenge.UiState
 import chat.schildi.revenge.actions.UserIdSuggestion
 import chat.schildi.revenge.actions.UserIdSuggestionsProvider
+import chat.schildi.revenge.util.flowClosable
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.core.UserId
@@ -49,7 +50,7 @@ class UserDetailsViewModel(
         (client.getJoinedRoom(roomId) ?: client.getRoom(roomId)).also {
             loadStateHolder.set(LoadCheckPoint.Room, it.asCheckpointLoadedOrFailed())
         }
-    }
+    }.flowClosable().stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val roomMember = room.map { room ->
         room?.getUpdatedMember(userId)
