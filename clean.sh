@@ -11,3 +11,5 @@ cargo clean
 popd
 
 ./gradlew clean
+./gradlew --stop
+rm -rf .gradle/configuration-cache
