@@ -437,7 +437,7 @@ class RustMatrixClient(
         roomFactory.getBaseRoom(roomId)
     }
 
-    override suspend fun getJoinedRoom(roomId: RoomId, scTimelineFilterSettings: ScTimelineFilterSettings): JoinedRoom? = withContext(sessionDispatcher) {
+    override suspend fun getJoinedRoom(roomId: RoomId, scTimelineFilterSettings: ScTimelineFilterSettings?): JoinedRoom? = withContext(sessionDispatcher) {
         (roomFactory.getJoinedRoomOrPreview(roomId, emptyList(), scTimelineFilterSettings) as? GetRoomResult.Joined)?.joinedRoom
     }
 

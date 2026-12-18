@@ -181,7 +181,7 @@ interface MatrixClient {
      * @param roomId the id of the room to open.
      * @return the room, or `null` if it is unknown to the client or the user is not joined.
      */
-    suspend fun getJoinedRoom(roomId: RoomId, scTimelineFilterSettings: ScTimelineFilterSettings = ScTimelineFilterSettings()): JoinedRoom?
+    suspend fun getJoinedRoom(roomId: RoomId, scTimelineFilterSettings: ScTimelineFilterSettings? = null): JoinedRoom?
 
     /**
      * Returns the room with the given id whatever the current membership is, without building a timeline.

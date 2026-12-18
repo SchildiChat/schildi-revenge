@@ -99,7 +99,7 @@ import org.matrix.rustcomponents.sdk.Timeline as InnerTimeline
 
 class JoinedRustRoom(
     private val baseRoom: RustBaseRoom,
-    liveInnerTimeline: InnerTimeline,
+    liveInnerTimeline: InnerTimeline?, // SC: nullable to avoid performance overhead where no timeline is needed
     private val notificationSettingsService: NotificationSettingsService,
     private val coroutineDispatchers: CoroutineDispatchers,
     private val systemClock: SystemClock,
@@ -152,7 +152,9 @@ class JoinedRustRoom(
 
     override val roomNotificationSettingsStateFlow = MutableStateFlow<RoomNotificationSettingsState>(RoomNotificationSettingsState.Unknown)
 
-    override val liveTimeline = liveInnerTimeline.map(mode = Timeline.Mode.Live)
+    private val liveTimelineOrNull = liveInnerTimeline?.map(mode = Timeline.Mode.Live)
+    override val liveTimeline: Timeline
+        get() = checkNotNull(liveTimelineOrNull) { "Pass ScTimelineFilterSettings to getJoinedRoom() to use the live timeline" }
 
     override val threadsListService: ThreadsListService = RustThreadsListService(
         inner = innerRoom.threadListService(),
@@ -161,7 +163,7 @@ class JoinedRustRoom(
         roomDispatcher = roomDispatcher,
     )
 
-    override val syncUpdateFlow = flow {
+    override val syncUpdateFlow = if (liveTimelineOrNull == null) MutableStateFlow(0L) else flow {
         var counter = 0L
         liveTimeline.onSyncedEventReceived.collect {
             emit(++counter)
@@ -172,14 +174,20 @@ class JoinedRustRoom(
         initialValue = 0L,
     )
 
-    init {
+    override val membersStateFlow by lazy { // SC: subscribe on first use
         subscribeToRoomMembersChange()
+        baseRoom.membersStateFlow
     }
 
     private fun subscribeToRoomMembersChange() {
-        val powerLevelChanges = roomInfoFlow.map { it.roomPowerLevels }.distinctUntilChanged()
-        val membershipChanges = liveTimeline.membershipChangeEventReceived.onStart { emit(Unit) }
-        combine(membershipChanges, powerLevelChanges) { _, _ -> }
+        // SC: support timeline-less mode
+        if (liveTimelineOrNull == null) {
+            baseRoom.baseRoomMemberUpdates()
+        } else {
+            val powerLevelChanges = roomInfoFlow.map { it.roomPowerLevels }.distinctUntilChanged()
+            val membershipChanges = liveTimeline.membershipChangeEventReceived.onStart { emit(Unit) }
+            combine(membershipChanges, powerLevelChanges) { _, _ -> }
+        }
             // Skip initial one
             .drop(1)
             // The new events should already be in the SDK cache, no need to fetch them from the server
@@ -582,7 +590,7 @@ class JoinedRustRoom(
 
     override fun destroy() {
         baseRoom.destroy()
-        liveTimeline.close()
+        liveTimelineOrNull?.close()
         threadsListService.destroy()
         Timber.d("Room $roomId destroyed")
     }
