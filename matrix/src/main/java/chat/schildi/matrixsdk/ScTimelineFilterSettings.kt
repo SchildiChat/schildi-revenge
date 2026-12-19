@@ -5,6 +5,7 @@ data class ScTimelineFilterSettings(
     val showRedactions: Boolean = true,
     val preferHideThreadedEvents: Boolean? = null,
     val showMembershipEventsInPublicRooms: Boolean = true,
+    val insertReadMarkerItem: Boolean = false,
 ) {
     companion object {
         val IncludeAll = ScTimelineFilterSettings(

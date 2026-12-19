@@ -8,5 +8,6 @@ fun TimelineEventFilter?.scTimelineFilter(scTimelineFilterSettings: ScTimelineFi
     return TimelineFilter.ScSettings(
         showRedactions = scTimelineFilterSettings.showRedactions,
         filter = this?.takeIf { !scTimelineFilterSettings.showHiddenEvents },
+        insertReadMarkerItem = scTimelineFilterSettings.insertReadMarkerItem,
     )
 }
