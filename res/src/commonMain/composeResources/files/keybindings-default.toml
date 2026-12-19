@@ -4,7 +4,7 @@ global = [
 ]
 appMessage = [
     { key = "Escape", action = "ClearAppMessages" },
-    { key = "Enter", action = "ConfirmActionAppMessage" },
+    { key = "Enter", action = "ConfirmActionAppMessage", unlessVirtual = true },
 ]
 inbox = []
 conversation = [
@@ -24,23 +24,23 @@ navigation = [
     { key = "Escape", action = "CloseInnerDestination" },
 ]
 navigationItem = [
-    { key = "Enter", action = "NavigateAuto" },
-    { key = "Enter", shift = true, action = "NavigateInNewWindow" },
+    { key = "Enter", action = "NavigateAuto", unlessVirtual = true },
+    { key = "Enter", shift = true, action = "NavigateInNewWindow", unlessVirtual = true },
 ]
 focus = [
-    { key = "Enter", ctrl = true, action = "OpenContextMenu" },
-    { key = "DirectionUp", action = "FocusUp" },
-    { key = "DirectionDown", action = "FocusDown" },
-    { key = "DirectionLeft", action = "FocusLeft" },
-    { key = "DirectionRight", action = "FocusRight" },
-    { key = "Escape", shift = true, action = "FocusParent" },
-    { key = "Enter", action = "FocusEnterContainer" },
-    { key = "MoveHome", action = "FocusTop" },
-    { key = "MoveEnd", action = "FocusBottom" },
+    { key = "Enter", ctrl = true, action = "OpenContextMenu", unlessVirtual = true },
+    { key = "DirectionUp", action = "FocusUp", unlessVirtual = true },
+    { key = "DirectionDown", action = "FocusDown", unlessVirtual = true },
+    { key = "DirectionLeft", action = "FocusLeft", unlessVirtual = true },
+    { key = "DirectionRight", action = "FocusRight", unlessVirtual = true },
+    { key = "Escape", shift = true, action = "FocusParent", unlessVirtual = true },
+    { key = "Enter", action = "FocusEnterContainer", unlessVirtual = true },
+    { key = "MoveHome", action = "FocusTop", unlessVirtual = true },
+    { key = "MoveEnd", action = "FocusBottom", unlessVirtual = true },
 ]
 list = [
-    { key = "MoveHome", action = "ScrollToStart" },
-    { key = "MoveEnd", shift = true, action = "ScrollToBottom" },
+    { key = "MoveHome", action = "ScrollToStart", unlessVirtual = true },
+    { key = "MoveEnd", shift = true, action = "ScrollToBottom", unlessVirtual = true },
 ]
 imageEditAble = [
     { key = "V", ctrl = true, action = "PasteFromClipboard" },
