@@ -14,7 +14,9 @@ import co.touchlab.kermit.Logger
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
+import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.room.RoomInfo
+import io.element.android.libraries.matrix.api.user.MatrixUser
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.toPersistentList
@@ -115,7 +117,7 @@ class PushHistoryViewModel(
             merge = { it.associateBy { it.userId } },
         )
     } else {
-        flowOf(null)
+        flowOf<Map<UserId, MatrixUser>?>(null)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val state = combine(

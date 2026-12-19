@@ -46,7 +46,11 @@ kotlin {
     jvm("desktop")
     android {
         namespace = "chat.schildi.revenge.compose"
-        compileSdk = 37
+        compileSdk {
+            version = release(37) {
+                minorApiLevel = 2
+            }
+        }
         minSdk = 26
         androidResources.enable = true
         compilerOptions {

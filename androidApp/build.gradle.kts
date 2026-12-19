@@ -56,7 +56,11 @@ val androidVersionCode = androidVersionCodeOverride.getOrElse("${calVer.replace(
 
 android {
     namespace = "chat.schildi.revenge"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "chat.schildi.revenge"

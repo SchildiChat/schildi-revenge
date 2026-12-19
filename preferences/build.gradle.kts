@@ -8,7 +8,11 @@ kotlin {
     jvm()
     android {
         namespace = "chat.schildi.lib.preferences"
-        compileSdk = 37
+        compileSdk {
+            version = release(37) {
+                minorApiLevel = 2
+            }
+        }
         minSdk = 26
     }
 
