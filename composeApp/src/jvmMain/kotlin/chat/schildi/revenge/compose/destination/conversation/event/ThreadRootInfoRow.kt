@@ -47,7 +47,6 @@ fun ColumnScope.ThreadRootInfoRow(
     Row(
         modifier = modifier
             .padding(
-                top = Dimens.Conversation.threadInfoPaddingVertical,
                 start = if (messageIsOwn)
                     LocalMessageStyle.current.otherSideMarginOutgoing
                 else
@@ -70,7 +69,10 @@ fun ColumnScope.ThreadRootInfoRow(
                     )
                 },
             )
-            .padding(horizontal = Dimens.Conversation.threadInfoPaddingHorizontal),
+            .padding(
+                horizontal = Dimens.Conversation.threadInfoPaddingHorizontal,
+                vertical = Dimens.Conversation.threadInfoPaddingVertical,
+            ),
         horizontalArrangement = Dimens.horizontalArrangementSmall,
         verticalAlignment = Alignment.CenterVertically,
     ) {
