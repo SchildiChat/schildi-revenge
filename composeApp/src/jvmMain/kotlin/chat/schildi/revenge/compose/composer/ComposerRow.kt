@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -220,7 +221,7 @@ fun ComposerRow(
             MatrixMarkdownTextField(
                 state = textFieldState,
                 features = if (format == ComposerFormat.MARKDOWN) markdownFeatures else emptySet(),
-                readOnly = isSendInProgress,
+                inputTransformation = if (isSendInProgress) rejectAllInput else null,
                 allowFormattedPaste = format == ComposerFormat.MARKDOWN,
                 allowPasteRoomMentions = canPingRoom,
                 modifier = Modifier
@@ -337,6 +338,10 @@ fun ComposerRow(
         }
     }
 }
+
+// Input transformation that doesn't allow any edits, so we don't have to mark the composer as read-only
+// or disabled which would hide the keyboard for a moment
+private val rejectAllInput = InputTransformation { revertAllChanges() }
 
 private fun DraftType.needsClearButton() = when (this) {
     // Default composer type
