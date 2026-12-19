@@ -2845,6 +2845,18 @@ class ConversationViewModel(
                         } ?: ActionResult.Inapplicable
                     }
 
+                    Action.Event.CopyEventSourceContent -> {
+                        event.timelineItemDebugInfoProvider().originalJson?.let {
+                            tryOrNull {
+                                PrettyJson.encodeToString(
+                                    ScJson.parseToJsonElement(it).jsonObject["content"]
+                                )
+                            }
+                        }?.let { eventContent ->
+                            copyToClipboard(eventContent, Res.string.command_copy_name_message_content.toStringHolder())
+                        } ?: ActionResult.Inapplicable
+                    }
+
                     Action.Event.CopyRawEventSource,
                     Action.Event.ViewRawEventSource,
                     Action.Event.CopyRedactedEventSource,
