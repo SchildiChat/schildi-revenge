@@ -69,6 +69,7 @@ import chat.schildi.revenge.compose.focus.keyFocusable
 import chat.schildi.revenge.model.Attachment
 import chat.schildi.lib.preferences.ComposerFormat
 import chat.schildi.lib.preferences.toComposerFormatOrDefault
+import chat.schildi.revenge.actions.LocalKeyboardActionHandler
 import chat.schildi.revenge.compose.components.thenIf
 import chat.schildi.revenge.compose.destination.conversation.event.message.MessageRenderContext
 import chat.schildi.revenge.compose.destination.conversation.event.message.toInlineContent
@@ -208,6 +209,7 @@ fun ComposerRow(
                 )
             }
             var isFocused by remember { mutableStateOf(false) }
+            val keyboardPrimary by LocalKeyboardActionHandler.current.keyboardPrimary.collectAsState()
             val maxLinesFocused = ScPrefs.COMPOSER_MAX_LINES.value()
             val maxLinesUnfocused = ScPrefs.COMPOSER_MAX_LINES_UNFOCUSED.value()
 
@@ -230,7 +232,7 @@ fun ComposerRow(
                     .keyFocusable(role = FocusRole.MESSAGE_COMPOSER, shape = Dimens.Conversation.Composer.shape) {
                         resolveFocusableBorderColor(
                             keyboard = MaterialTheme.colorScheme.onSurface,
-                            none = if (isFocused) {
+                            none = if (isFocused && keyboardPrimary) {
                                 MaterialTheme.colorScheme.outline
                             } else {
                                 MaterialTheme.colorScheme.outlineVariant
