@@ -12,6 +12,7 @@ data class Binding<A : Action>(
     val alt: Boolean = false,
     val ctrl: Boolean = false,
     val chain: Boolean = false,
+    val unlessVirtual: Boolean = false,
     val action: A,
     val args: List<String> = emptyList(),
     val destinations: List<String> = emptyList(),
@@ -25,6 +26,7 @@ data class Binding<A : Action>(
             shift = shift,
             alt = alt,
             ctrl = ctrl,
+            virtual = if (unlessVirtual) false else null,
         )
 }
 
@@ -35,7 +37,16 @@ data class KeyTrigger(
     val shift: Boolean,
     val alt: Boolean,
     val ctrl: Boolean,
+    val virtual: Boolean?,
 ) {
     val anyModifier: Boolean
         get() = shift || alt || ctrl
+
+    fun fulfills(other: KeyTrigger): Boolean {
+        return rawKey == other.rawKey &&
+                shift == other.shift &&
+                alt == other.alt &&
+                ctrl == other.ctrl &&
+                (virtual == other.virtual || virtual == null || other.virtual == null)
+    }
 }

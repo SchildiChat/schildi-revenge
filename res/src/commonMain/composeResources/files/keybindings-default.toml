@@ -12,7 +12,7 @@ conversation = [
     { key = "V", ctrl = true, action = "ComposerPasteAttachment" },
     { key = "V", ctrl = true, action = "ComposerPasteText" },
     { key = "Enter", action = "ComposerSuggestionApplySelected" },
-    { key = "Enter", action = "ComposerSend" },
+    { key = "Enter", action = "ComposerSend", unlessVirtual = true },
     { key = "Enter", ctrl = true, action = "ComposerSend" },
     { key = "Enter", shift = true, action = "ComposerInsertAtCursor", args = ["\n"] },
     { key = "Tab", action = "ComposerSuggestionFocusNext" },

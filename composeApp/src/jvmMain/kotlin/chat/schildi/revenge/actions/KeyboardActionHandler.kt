@@ -850,9 +850,9 @@ class KeyboardActionHandler(
         }
     }
 
-    fun onPreviewKeyEvent(event: KeyEvent): Boolean {
+    fun onPreviewKeyEvent(event: KeyEvent, isVirtual: Boolean): Boolean {
         val key = event.layoutAwareKey
-        val trigger = event.toTrigger() ?: return false
+        val trigger = event.toTrigger(isVirtual) ?: return false
         val focused = currentFocused()
         val contextMenu = _currentOpenContextMenu.value
         val contextMenuEntries = contextMenu?.takeIf { keyboardPrimary.value }?.let {
@@ -3444,7 +3444,7 @@ class KeyboardActionHandler(
     }
 }
 
-private fun KeyEvent.toTrigger(): KeyTrigger? {
+private fun KeyEvent.toTrigger(isVirtual: Boolean): KeyTrigger? {
     val key = layoutAwareKey
     val rawKey = KeyMapped.entries.find { it.key.keyCode == key.keyCode } ?: return null
     return KeyTrigger(
@@ -3452,6 +3452,7 @@ private fun KeyEvent.toTrigger(): KeyTrigger? {
         shift = isShiftPressed,
         alt = isAltPressed,
         ctrl = isCtrlPressed,
+        virtual = isVirtual,
     )
 }
 
@@ -3464,7 +3465,7 @@ fun <A: Action>List<Binding<A>>.execute(
     block: (ActionContext, action: A, args: List<String>) -> ActionResult
 ): ActionResult {
     val actions = filter {
-        it.trigger == key && (
+        key.fulfills(it.trigger) && (
                 it.destinations.isEmpty() && it.notDestinations.none { context.currentDestinationType?.matches(it) == true } ||
                         it.destinations.any { context.currentDestinationType?.matches(it) == true}
                 )

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.InputDevice
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -173,7 +174,7 @@ class MainActivity : ComponentActivity() {
     private var keyHandler: KeyboardActionHandler? = null
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        return keyHandler?.onPreviewKeyEvent(ComposeKeyEvent(event)) == true ||
+        return keyHandler?.onPreviewKeyEvent(ComposeKeyEvent(event), event.device.isVirtual) == true ||
             super.dispatchKeyEvent(event)
     }
 

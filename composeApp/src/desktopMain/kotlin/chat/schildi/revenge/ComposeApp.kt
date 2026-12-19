@@ -114,7 +114,9 @@ object ComposeApp {
                                 },
                                 title = title,
                                 icon = painterResource(Res.drawable.ic_launcher),
-                                onPreviewKeyEvent = keyHandler::onPreviewKeyEvent,
+                                onPreviewKeyEvent = {
+                                    keyHandler.onPreviewKeyEvent(it, isVirtual = false)
+                                },
                                 onKeyEvent = keyHandler::onKeyEvent,
                                 transparent = hideDecoration,
                                 decoration = if (hideDecoration)
