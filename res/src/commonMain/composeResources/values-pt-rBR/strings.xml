@@ -446,4 +446,7 @@
     <string name="action_report_event_prompt">Denunciar mensagem?</string>
     <string name="action_report">Denunciar</string>
     <string name="action_report_room_prompt">Denunciar sala %1$s?</string>
+    <string name="action_forward">Encaminhar</string>
+    <string name="pref_sender_name_colors_title">Cores do nome do remetente</string>
+    <string name="pref_sender_name_colors_accent">Cor de destaque</string>
 </resources>
