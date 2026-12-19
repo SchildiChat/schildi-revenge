@@ -232,10 +232,10 @@ fun ConversationScreen(
             }
         }
 
-        var initialListOffset by remember { mutableStateOf(Triple(0, 0, -1)) }
-        var scrolledToEvent by remember { mutableStateOf<EventJumpTarget?>(null) }
+        var lastListOffset by remember(destination) { mutableStateOf(Triple(0, 0, -1)) }
+        var scrolledToEvent by remember(destination) { mutableStateOf<EventJumpTarget?>(null) }
         val targetEvent = viewModel.targetEvent.collectAsState().value
-        var allowPaginateAfterInitialLoad by remember(targetEvent) {
+        var allowPaginateAfterInitialLoad by remember(destination, targetEvent) {
             Logger.withTag("ConversationScreen").w("Loading for $targetEvent ($scrolledToEvent)")
             mutableStateOf(
                 targetEvent == null ||
@@ -243,38 +243,34 @@ fun ConversationScreen(
                         (targetEvent as? EventJumpTarget.Index)?.index == 0
             )
         }
-        SideEffect(targetEvent, timelineItems) {
-            if (targetEvent == scrolledToEvent || timelineItems.isEmpty()) {
-                return@SideEffect
-            }
-            if (targetEvent == null) {
-                // Ignore / keep last
-                return@SideEffect
-            }
+        val initialListOffset = if (targetEvent != null && targetEvent != scrolledToEvent && timelineItems.isNotEmpty()) {
             val index = when(targetEvent) {
-                is EventJumpTarget.Event -> timelineItems.indexOfFirst { item ->
-                    (item.item as? MatrixTimelineItem.Event)?.eventId == targetEvent.eventId
-                }.let {
-                    if (it >= 0) {
-                        // Reverse list not applied here yet
-                        timelineItems.size - it - 1
-                    } else {
-                        null
-                    }
+                is EventJumpTarget.Event -> remember(targetEvent, timelineItems) {
+                    timelineItems.indexOfFirst { item ->
+                        (item.item as? MatrixTimelineItem.Event)?.eventId == targetEvent.eventId
+                    }.takeIf { it >= 0 }?.let { timelineItems.lastIndex - it }
                 }
                 is EventJumpTarget.Index -> targetEvent.index.takeIf {
                     forwardPaginationStatus?.hasMoreToLoad == false && it in 0..<timelineItems.size
                 }
             }
-            if (index == null) {
-                Logger.withTag("ConversationScreen").w("Cannot find target event $targetEvent in ${timelineItems.size} items")
-            } else {
-                Logger.withTag("ConversationScreen").d("Targetting $index for $targetEvent")
+            val resolved = index?.let {
                 val offset = density.run { contentHeight.roundToPx() } / 2
-                initialListOffset = Triple(index, -offset, targetEvent.renavigationCount)
-                scrolledToEvent = targetEvent
+                Triple(it, -offset, targetEvent.renavigationCount)
             }
-            allowPaginateAfterInitialLoad = true
+            SideEffect(destination, targetEvent, timelineItems, resolved) {
+                if (resolved == null) {
+                    Logger.withTag("ConversationScreen").w("Cannot find target event $targetEvent in ${timelineItems.size} items")
+                } else {
+                    Logger.withTag("ConversationScreen").d("Targetting $index for $targetEvent")
+                    lastListOffset = resolved
+                    scrolledToEvent = targetEvent
+                }
+                allowPaginateAfterInitialLoad = true
+            }
+            resolved ?: lastListOffset
+        } else {
+            lastListOffset
         }
 
         SideEffect(initialListOffset) {
