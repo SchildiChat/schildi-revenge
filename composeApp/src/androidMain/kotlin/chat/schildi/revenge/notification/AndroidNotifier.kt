@@ -50,6 +50,7 @@ import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.api.notification.NotificationContent
 import io.element.android.libraries.matrix.api.notification.NotificationData
 import io.element.android.libraries.matrix.api.room.CreateTimelineParams
+import io.element.android.libraries.matrix.api.room.RoomNotificationMode
 import io.element.android.libraries.matrix.api.room.join.JoinRule
 import io.element.android.libraries.matrix.api.timeline.item.event.ImageLikeMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageTypeWithAttachment
@@ -343,8 +344,23 @@ object AndroidNotifier {
         }
         val builder = existingNotification?.let {
             NotificationCompat.Builder(context, it)
-        } ?: NotificationCompat.Builder(context, channelId)
-            .setContentIntent(id.createPendingIntent(context, notificationId))
+        } ?: run {
+            val roomNotificationMode = RevengeAppGraph.sessionCache.getOrRestore(id.sessionId).getOrNull()
+                ?.notificationSettingsService
+                ?.getRoomNotificationSettings(id.roomId, data.isEncrypted, data.isDm)
+                ?.getOrNull()?.mode
+            // Opening at live timeline is cheaper than constructing a focused timeline for a push event,
+            // in particular if we never synced it (which is likely for a real push).
+            // Both live timeline and open-at-unread timelines are expected to work better accordingly,
+            // unless we have a mentions-only room and care about jumping to the mention specifically.
+            val intent = if (roomNotificationMode == RoomNotificationMode.MENTIONS_AND_KEYWORDS_ONLY) {
+                id.createPendingIntent(context, notificationId)
+            } else {
+                NotificationId.Room(id.sessionId, id.roomId).createPendingIntent(context, notificationId)
+            }
+            NotificationCompat.Builder(context, channelId)
+                .setContentIntent(intent)
+        }
 
         val notification = builder
             .clearActions()
