@@ -2911,7 +2911,8 @@ class KeyboardActionHandler(
                 it.role != FocusRole.CONTAINER &&
                         it.role != FocusRole.NESTING_DESTINATION_ROOT_CONTAINER &&
                         it.role != FocusRole.DESTINATION_ROOT_CONTAINER &&
-                        it.role != FocusRole.NESTED_AUX_ITEM
+                        it.role != FocusRole.NESTED_AUX_ITEM &&
+                        it.role != FocusRole.SHADOW_ITEM
             }
         } ?: focusCandidates.firstNotNullOfOrNull { target ->
             target.takeIf {
