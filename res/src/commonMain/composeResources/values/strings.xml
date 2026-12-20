@@ -188,6 +188,7 @@
     <string name="action_account_management">Manage accounts</string>
     <string name="action_view_event_source">View event source</string>
     <string name="action_copy_event_source">Copy event source</string>
+    <string name="action_copy_event_source_content">Copy event content</string>
     <string name="action_create">Create</string>
     <string name="action_none">None</string>
     <string name="action_close_unread">Close unread</string>
@@ -211,6 +212,7 @@
     <string name="command_copy_name_message_content">message content</string>
     <string name="command_copy_name_formatted_message_content">formatted message content</string>
     <string name="command_copy_name_event_source">event source</string>
+    <string name="command_copy_name_event_source_content">event content</string>
     <string name="command_copy_name_loaded_timeline">loaded timeline</string>
     <string name="command_copy_name_full_room_state">room state</string>
     <string name="command_copy_name_full_account_data">account data</string>

@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.HowToVote
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.OpenWith
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PestControl
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.PublicOff
 import androidx.compose.material.icons.filled.Visibility
@@ -58,6 +59,7 @@ import kotlinx.collections.immutable.toPersistentList
 import shire.res.generated.resources.Res
 import shire.res.generated.resources.action_copy_body
 import shire.res.generated.resources.action_copy_event_source
+import shire.res.generated.resources.action_copy_event_source_content
 import shire.res.generated.resources.action_download
 import shire.res.generated.resources.action_download_and_open
 import shire.res.generated.resources.action_edit
@@ -78,6 +80,7 @@ import shire.res.generated.resources.action_view_reactions
 import shire.res.generated.resources.action_view_read_receipts
 import shire.res.generated.resources.action_view_user
 import shire.res.generated.resources.action_vote
+import shire.res.generated.resources.dev_tools_title
 
 @Composable
 fun EventTimelineItem.contextMenu(
@@ -269,16 +272,34 @@ private fun eventDevToolsOptions(
     enabled: Boolean,
 ) = if (enabled) {
     persistentListOf(
-        ContextMenuActionEntry(
-            Res.string.action_view_event_source.toStringHolder(),
-            rememberVectorPainter(Icons.Default.Code),
-            Action.Event.ViewEventSource,
+        ContextMenuSubmenuEntry(
+            title = Res.string.dev_tools_title.toStringHolder(),
+            icon = rememberVectorPainter(Icons.Default.PestControl),
+            submenuId = rememberFocusId(),
+            submenu = persistentListOf(
+                ContextMenuActionEntry(
+                    Res.string.action_view_event_source.toStringHolder(),
+                    rememberVectorPainter(Icons.Default.Code),
+                    Action.Event.ViewEventSource,
+                    keyboardShortcut = Key.S,
+                    dismissParentsOnAutoClose = true,
+                ),
+                ContextMenuActionEntry(
+                    Res.string.action_copy_event_source.toStringHolder(),
+                    rememberVectorPainter(Icons.Default.CopyAll),
+                    Action.Event.CopyEventSource,
+                    keyboardShortcut = Key.Y,
+                    dismissParentsOnAutoClose = true,
+                ),
+                ContextMenuActionEntry(
+                    Res.string.action_copy_event_source_content.toStringHolder(),
+                    rememberVectorPainter(Icons.Default.ContentCopy),
+                    Action.Event.CopyEventSourceContent,
+                    keyboardShortcut = Key.C,
+                    dismissParentsOnAutoClose = true,
+                ),
+            ),
             keyboardShortcut = Key.S,
-        ),
-        ContextMenuActionEntry(
-            Res.string.action_copy_event_source.toStringHolder(),
-            rememberVectorPainter(Icons.Default.CopyAll),
-            Action.Event.CopyEventSource,
         ),
     )
 } else {

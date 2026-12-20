@@ -245,6 +245,7 @@ import shire.res.generated.resources.action_report
 import shire.res.generated.resources.action_report_event_prompt
 import shire.res.generated.resources.command_copy_name_event_id
 import shire.res.generated.resources.command_copy_name_event_source
+import shire.res.generated.resources.command_copy_name_event_source_content
 import shire.res.generated.resources.command_copy_name_formatted_message_content
 import shire.res.generated.resources.command_copy_name_loaded_timeline
 import shire.res.generated.resources.command_copy_name_message_content
@@ -2854,7 +2855,7 @@ class ConversationViewModel(
                                 )
                             }
                         }?.let { eventContent ->
-                            copyToClipboard(eventContent, Res.string.command_copy_name_message_content.toStringHolder())
+                            copyToClipboard(eventContent, Res.string.command_copy_name_event_source_content.toStringHolder())
                         } ?: ActionResult.Inapplicable
                     }
 
