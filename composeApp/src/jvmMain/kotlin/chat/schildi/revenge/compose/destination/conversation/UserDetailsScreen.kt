@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -36,7 +37,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import chat.schildi.revenge.Destination
@@ -56,8 +61,11 @@ import chat.schildi.revenge.compose.destination.conversation.userlist.Conversati
 import chat.schildi.revenge.compose.focus.FocusContainer
 import chat.schildi.revenge.compose.focus.keyFocusable
 import chat.schildi.resources.toStringHolder
+import chat.schildi.revenge.LocalDestinationState
 import chat.schildi.revenge.actions.InteractionAction
+import chat.schildi.revenge.actions.LocalKeyboardActionHandler
 import chat.schildi.revenge.compose.components.clickToOpenImageAction
+import chat.schildi.revenge.model.MutualRoomsSections
 import chat.schildi.revenge.model.UserDetailsViewModel
 import chat.schildi.revenge.model.conversation.ConversationViewModel
 import chat.schildi.revenge.viewModelKey
@@ -67,15 +75,16 @@ import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.encryption.identity.IdentityState
 import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.api.room.RoomInfo
-import kotlinx.collections.immutable.ImmutableList
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import shire.res.generated.resources.Res
+import shire.res.generated.resources.action_create_dm
+import shire.res.generated.resources.action_view_dm
 import shire.res.generated.resources.empty_screen_placeholder_unexpected
+import shire.res.generated.resources.mutual_direct_chats_header
 import shire.res.generated.resources.n_mutual_rooms
 import shire.res.generated.resources.n_mutual_rooms_header
-import shire.res.generated.resources.n_mutual_rooms_such_as
 import shire.res.generated.resources.room_type_space
 import shire.res.generated.resources.room_type_tombstoned
 import shire.res.generated.resources.verification_status_not_verified
@@ -263,18 +272,43 @@ fun UserDetailsScreen(
                                 }
                             }
                         }
+                        if (!mutualRoomsPreview?.dms.isNullOrEmpty()) {
+                            val uniqueDm = mutualRoomsPreview.dms.singleOrNull()
+                            if (uniqueDm == null) {
+                                item("dm_header") {
+                                    DmRoomsHeader(mutualRoomsPreview.dms.size, Modifier.fillMaxWidth())
+                                }
+                                items(mutualRoomsPreview.dms, key = { "mutual_direct_room_preview_${it.id}" }) { preview ->
+                                    MutualRoomsListItem(
+                                        viewModel.sessionId,
+                                        preview,
+                                        Modifier.fillMaxWidth(),
+                                    )
+                                }
+                            } else {
+                                item("dm_button") {
+                                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                        DmButton(
+                                            viewModel.sessionId,
+                                            uniqueDm,
+                                        )
+                                    }
+                                }
+                            }
+                        }
                         if (mutualRoomsInfo != null) {
-                            item {
+                            item("mutual_rooms_header") {
                                 MutualRoomsExpandHeader(
                                     expandRoomPreviews,
                                     mutualRoomsInfo,
                                     mutualRoomsPreview,
-                                    Modifier.fillMaxSize(),
+                                    excludeDms = true,
+                                    modifier = Modifier.fillMaxSize(),
                                 )
                             }
                         }
-                        if (expandRoomPreviews.value && mutualRoomsPreview != null) {
-                            items(mutualRoomsPreview, key = { "mutual_room_preview_${it.id}" }) { preview ->
+                        if (expandRoomPreviews.value && mutualRoomsPreview?.groups != null) {
+                            items(mutualRoomsPreview.groups, key = { "mutual_room_preview_${it.id}" }) { preview ->
                                 MutualRoomsListItem(
                                     viewModel.sessionId,
                                     preview,
@@ -290,10 +324,71 @@ fun UserDetailsScreen(
 }
 
 @Composable
+fun DmRoomsHeader(
+    count: Int,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier,
+    ) {
+        Text(
+            pluralStringResource(Res.plurals.mutual_direct_chats_header, count, count),
+            color = MaterialTheme.scExposures.accentColor,
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+        )
+    }
+
+}
+
+@Composable
+fun DmButton(
+    sessionId: SessionId,
+    roomInfo: RoomInfo?,
+    modifier: Modifier = Modifier,
+) {
+    val action = if (roomInfo == null) {
+        // TODO
+        InteractionAction.Invoke { true }
+    } else InteractionAction.OpenWindow(
+        preferNewTask = false,
+        initialTitle = {
+            ConversationViewModel.windowTitle(
+                roomInfo,
+                sessionId = sessionId,
+            )
+        },
+    ) {
+        Destination.Conversation(
+            sessionId = sessionId,
+            roomId = roomInfo.id,
+        )
+    }
+    val keyHandler = LocalKeyboardActionHandler.current
+    val destinationState = LocalDestinationState.current
+    Button(
+        onClick = {
+            keyHandler.executeAction(action, destinationState)
+        },
+        modifier = modifier
+            .keyFocusable(
+                role = FocusRole.LIST_ITEM,
+                actionProvider = actionProvider(primaryAction = action)
+        ),
+    ) {
+        Text(
+            stringResource(if (roomInfo == null) Res.string.action_create_dm else Res.string.action_view_dm)
+        )
+    }
+}
+
+@Composable
 fun MutualRoomsExpandHeader(
     expandRoomPreviews: MutableState<Boolean>,
     mutualRoomsInfo: MutualRoomsPagedInfo,
-    mutualRoomsPreview: ImmutableList<RoomInfo>?,
+    mutualRoomsPreview: MutualRoomsSections?,
+    excludeDms: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -308,34 +403,41 @@ fun MutualRoomsExpandHeader(
         ),
         contentAlignment = Alignment.Center,
     ) {
-        val text = if (mutualRoomsPreview.isNullOrEmpty()) {
+        val count = mutualRoomsInfo.count.toInt() - (mutualRoomsPreview?.dms?.size?.takeIf { excludeDms } ?: 0)
+        val text = if (mutualRoomsPreview?.groups.isNullOrEmpty()) {
             pluralStringResource(
                 Res.plurals.n_mutual_rooms,
-                mutualRoomsInfo.count.toInt(),
-                mutualRoomsInfo.count,
-            )
+                count,
+                count,
+            ).let(::AnnotatedString)
         } else if (expandRoomPreviews.value) {
             pluralStringResource(
                 Res.plurals.n_mutual_rooms_header,
-                mutualRoomsInfo.count.toInt(),
-                mutualRoomsInfo.count,
-            )
+                count,
+                count,
+            ).let(::AnnotatedString)
         } else {
-            pluralStringResource(
-                Res.plurals.n_mutual_rooms_such_as,
-                mutualRoomsInfo.count.toInt(),
-                mutualRoomsInfo.count,
-                mutualRoomsPreview.joinToString(limit = 3) {
-                    it.privateRoomName ?: it.name ?: it.id.value
-                },
-            )
+            buildAnnotatedString {
+                append(
+                    pluralStringResource(
+                        Res.plurals.n_mutual_rooms_header,
+                        count,
+                        count,
+                    )
+                )
+                append(" ")
+                withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) {
+                    append(
+                        mutualRoomsPreview.groups.joinToString(limit = 3) {
+                            it.privateRoomName ?: it.name ?: it.id.value
+                        }
+                    )
+                }
+            }
         }
         Text(
             text,
-            color = if (expandRoomPreviews.value && !mutualRoomsPreview.isNullOrEmpty())
-                MaterialTheme.scExposures.accentColor
-            else
-                MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MaterialTheme.scExposures.accentColor,
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
         )

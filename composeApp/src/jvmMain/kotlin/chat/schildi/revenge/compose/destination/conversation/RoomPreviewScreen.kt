@@ -308,12 +308,13 @@ fun BoxWithConstraintsScope.RoomPreviewScreen(
                                     expandInviterMutualRoomPreviews,
                                     inviterMutualRoomsInfo,
                                     inviterMutualRoomsPreview,
-                                    Modifier.fillMaxSize(),
+                                    excludeDms = false,
+                                    modifier = Modifier.fillMaxSize(),
                                 )
                             }
                         }
                         if (expandInviterMutualRoomPreviews.value && inviterMutualRoomsPreview != null) {
-                            items(inviterMutualRoomsPreview, key = { "mutual_room_preview_${it.id}" }) { preview ->
+                            items(inviterMutualRoomsPreview.combined, key = { "mutual_room_preview_${it.id}" }) { preview ->
                                 MutualRoomsListItem(
                                     viewModel.sessionId,
                                     preview,

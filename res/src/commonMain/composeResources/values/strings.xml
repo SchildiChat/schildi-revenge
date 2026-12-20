@@ -198,6 +198,8 @@
     <string name="action_report_room_prompt">Report room %1$s?</string>
     <string name="action_report_event_prompt">Report message?</string>
     <string name="action_report">Report</string>
+    <string name="action_view_dm">DM</string>
+    <string name="action_create_dm">Create DM</string>
 
     <string name="command_success">Success: %1$s</string>
     <string name="command_loading_event">Loading %1$s</string>
@@ -853,9 +855,9 @@
         <item quantity="one">%1$d shared room:</item>
         <item quantity="other">%1$d shared rooms:</item>
     </plurals>
-    <plurals name="n_mutual_rooms_such_as">
-        <item quantity="one">%1$d shared room: %2$s</item>
-        <item quantity="other">%1$d shared rooms: %2$s</item>
+    <plurals name="mutual_direct_chats_header">
+        <item quantity="one">Direct chat:</item>
+        <item quantity="other">%1$s direct chats:</item>
     </plurals>
 
     <string name="notification_channel_group_chat_messages">Chat messages</string>

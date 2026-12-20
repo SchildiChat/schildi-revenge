@@ -317,11 +317,6 @@
         <item quantity="many">%1$d salas compartilhadas:</item>
         <item quantity="other">%1$d salas compartilhadas:</item>
     </plurals>
-    <plurals name="n_mutual_rooms_such_as">
-        <item quantity="one">%1$d sala compartilhada: %2$s</item>
-        <item quantity="many">%1$d salas compartilhadas: %2$s</item>
-        <item quantity="other">%1$d salas compartilhadas: %2$s</item>
-    </plurals>
     <string name="action_check">Verificar</string>
     <string name="action_login_with_browser">Entrar com navegador</string>
     <string name="action_login_with_password">Entrar com senha</string>
