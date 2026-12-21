@@ -282,6 +282,7 @@ sealed interface Action {
         CopyEventSource,
         ViewEventSource(aliases = listOf("viewEventSource")),
         CopyEventSourceContent,
+        LoadEventSourceIntoComposer,
         CopyRawEventSource,
         ViewRawEventSource,
         CopyRedactedEventSource,

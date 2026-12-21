@@ -41,6 +41,7 @@ import chat.schildi.revenge.config.keybindings.Action
 import chat.schildi.revenge.config.keybindings.DestinationEnum
 import chat.schildi.revenge.model.conversation.ConversationPermissions
 import chat.schildi.revenge.model.conversation.MessageMetadata
+import chat.schildi.revenge.model.conversation.isStateEvent
 import chat.schildi.revenge.model.isForwardable
 import chat.schildi.revenge.preferences.value
 import io.element.android.libraries.matrix.api.core.RoomId
@@ -67,6 +68,7 @@ import shire.res.generated.resources.action_end_poll
 import shire.res.generated.resources.action_forward
 import shire.res.generated.resources.action_jump_to_related_message
 import shire.res.generated.resources.action_jump_to_replied_to_message
+import shire.res.generated.resources.action_load_event_source_into_composer
 import shire.res.generated.resources.action_mark_as_read
 import shire.res.generated.resources.action_mark_as_read_type_read_marker
 import shire.res.generated.resources.action_mark_as_read_type_read_receipt_private
@@ -89,6 +91,7 @@ fun EventTimelineItem.contextMenu(
     permissions: ConversationPermissions?,
     messageMetadata: MessageMetadata?,
     currentThreadId: ThreadId?,
+    modeSupportsComposer: Boolean,
 ): ImmutableList<ContextMenuEntry> {
     val messageContent = content as? MessageContent
     val pollContent = content as? PollContent
@@ -262,7 +265,10 @@ fun EventTimelineItem.contextMenu(
             Action.Event.PollEnd,
             keyboardShortcut = Key.X,
         ).takeIf { pollContent != null && pollContent.endTime == null && isOwn },
-        *eventDevToolsOptions(showDevTools).toTypedArray(),
+        *eventDevToolsOptions(
+            enabled = showDevTools,
+            canLoadEventSource = modeSupportsComposer && permissions?.canSendMessages != false && !content.isStateEvent(),
+        ).toTypedArray(),
         enterCommandModeContextMenuAction(),
     ).toPersistentList()
 }
@@ -270,13 +276,14 @@ fun EventTimelineItem.contextMenu(
 @Composable
 private fun eventDevToolsOptions(
     enabled: Boolean,
+    canLoadEventSource: Boolean,
 ) = if (enabled) {
     persistentListOf(
         ContextMenuSubmenuEntry(
             title = Res.string.dev_tools_title.toStringHolder(),
             icon = rememberVectorPainter(Icons.Default.PestControl),
             submenuId = rememberFocusId(),
-            submenu = persistentListOf(
+            submenu = listOfNotNull(
                 ContextMenuActionEntry(
                     Res.string.action_view_event_source.toStringHolder(),
                     rememberVectorPainter(Icons.Default.Code),
@@ -298,7 +305,14 @@ private fun eventDevToolsOptions(
                     keyboardShortcut = Key.C,
                     dismissParentsOnAutoClose = true,
                 ),
-            ),
+                ContextMenuActionEntry(
+                    Res.string.action_load_event_source_into_composer.toStringHolder(),
+                    rememberVectorPainter(Icons.Default.Edit),
+                    Action.Event.LoadEventSourceIntoComposer,
+                    keyboardShortcut = Key.P,
+                    dismissParentsOnAutoClose = true,
+                ).takeIf { canLoadEventSource },
+            ).toPersistentList(),
             keyboardShortcut = Key.S,
         ),
     )

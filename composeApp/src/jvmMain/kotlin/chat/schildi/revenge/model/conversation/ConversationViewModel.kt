@@ -230,6 +230,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -2680,6 +2682,12 @@ class ConversationViewModel(
                 } else {
                     it
                 }
+            }.let {
+                if (event.content.isStateEvent()) {
+                    it - Action.Event.LoadEventSourceIntoComposer
+                } else {
+                    it
+                }
             }
             override fun ensureActionType(action: Action) = action as? Action.Event
 
@@ -2857,6 +2865,27 @@ class ConversationViewModel(
                         }?.let { eventContent ->
                             copyToClipboard(eventContent, Res.string.command_copy_name_event_source_content.toStringHolder())
                         } ?: ActionResult.Inapplicable
+                    }
+
+                    Action.Event.LoadEventSourceIntoComposer -> {
+                        if (composerState.value !is DraftValue) return@run ActionResult.Inapplicable
+                        val source = event.timelineItemDebugInfoProvider().originalJson?.let {
+                            tryOrNull { ScJson.parseToJsonElement(it).jsonObject }
+                        } ?: return@run ActionResult.Inapplicable
+                        val type = source["type"] as? JsonPrimitive ?: return@run ActionResult.Inapplicable
+                        if (!type.isString || type.content.isBlank()) return@run ActionResult.Inapplicable
+                        val content = source["content"] as? JsonObject ?: return@run ActionResult.Inapplicable
+                        val prettyContent = tryOrNull { PrettyJson.encodeToString(content) }
+                            ?: return@run ActionResult.Inapplicable
+                        replaceDraftAndFocus(
+                            DraftStateWrapper(
+                                textFieldState = MatrixMarkdownTextFieldState(MatrixMarkdownContent(prettyContent)),
+                                auxState = DraftAuxState(
+                                    type = DraftType.CUSTOM_EVENT,
+                                    customEventType = type.content,
+                                ),
+                            )
+                        )
                     }
 
                     Action.Event.CopyRawEventSource,

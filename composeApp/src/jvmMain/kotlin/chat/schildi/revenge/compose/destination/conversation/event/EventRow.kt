@@ -90,6 +90,7 @@ fun EventRow(
             roomPermissions,
             messageMetadata,
             currentThreadId,
+            modeSupportsComposer = viewModel.modeSupportsComposer,
         ),
     ) { openContextMenu ->
         Column(
