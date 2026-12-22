@@ -180,7 +180,7 @@ fun AccountButton(
                                     true
                                 }
                                 is FailedInboxAccount -> InteractionAction.Navigate {
-                                    Destination.AccountManagement()
+                                    Destination.AccountManagement
                                 }
                             },
                             secondaryAction = openContextMenu,

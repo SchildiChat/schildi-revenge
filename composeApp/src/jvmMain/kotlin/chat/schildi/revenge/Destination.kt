@@ -77,9 +77,7 @@ sealed interface Destination {
     }
 
     @Serializable
-    data class AccountManagement(
-        val isInitialSetup: Boolean = false,
-    ) : Destination {
+    data object AccountManagement : Destination {
         override val destinationId = DestinationEnum.AccountManagement
         override val category = DestinationCategory.SETTINGS
         @Transient

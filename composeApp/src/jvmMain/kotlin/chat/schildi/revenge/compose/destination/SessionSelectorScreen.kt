@@ -103,7 +103,7 @@ fun SessionSelectorScreen(
         val loadedAccounts = accounts ?: return@LaunchedEffect
         when (loadedAccounts.size) {
             0 -> destinationState?.navigate(
-                Destination.AccountManagement(isInitialSetup = true),
+                Destination.AccountManagement,
                 NavigationPreference.REPLACE,
             )
             1 -> navigateToSessionDestination(loadedAccounts.single().sessionId)

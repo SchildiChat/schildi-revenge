@@ -254,7 +254,7 @@ fun InboxScreen(
                                                 role = FocusRole.AUX_ITEM,
                                                 actionProvider = actionProvider(
                                                     primaryAction = InteractionAction.Navigate {
-                                                        Destination.AccountManagement()
+                                                        Destination.AccountManagement
                                                     }
                                                 ),
                                             ),

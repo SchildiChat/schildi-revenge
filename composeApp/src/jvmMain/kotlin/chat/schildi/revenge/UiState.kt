@@ -211,12 +211,7 @@ object UiState {
         log.i("${sessions.size} sessions restored in ${finishedTs - startTs} ms")
 
         if (!initialClientRestoreComplete.value) {
-            val destination = if (sessions.isEmpty()) {
-                Destination.AccountManagement(isInitialSetup = true)
-            } else {
-                Destination.Inbox
-            }
-            clearSplashScreen(destination)
+            clearSplashScreen()
             _initialClientRestoreComplete.value = true
         }
         emit(sessions.associateBy { it.sessionId }.toPersistentHashMap())
@@ -377,7 +372,7 @@ object UiState {
 
     fun currentClientFor(sessionId: SessionId) = matrixClients.value[sessionId]
 
-    private fun clearSplashScreen(destination: Destination) {
+    private fun clearSplashScreen(destination: Destination = Destination.Inbox) {
         platformWindowManager.windows.value.forEach { window ->
             if (window.destinationHolder.state.value.destination is Destination.Splash) {
                 window.destinationHolder.navigate(destination, NavigationPreference.REPLACE)

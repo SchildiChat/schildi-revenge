@@ -149,7 +149,7 @@ fun SettingsScreen(
                         Icons.Default.AccountCircle,
                         stringResource(Res.string.manage_accounts)
                     ) {
-                        destinationState?.navigate(Destination.AccountManagement())
+                        destinationState?.navigate(Destination.AccountManagement)
                     }
                     TopNavigationCloseOrNavigateToInboxIcon()
                 } else {
