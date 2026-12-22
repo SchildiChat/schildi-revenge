@@ -145,6 +145,7 @@ fun InboxScreen(
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 InboxTopNavigation(
                     viewModel.windowTitle.collectAsState().value.render(),
+                    hasSessions = !accountsSorted.isNullOrEmpty(),
                     preferredSessionId = accountsSorted?.singleOrNull { it.isCurrentlyVisible }?.sessionId,
                 )
                 val roomsState = viewModel.filteredRooms.collectAsState().value

@@ -19,17 +19,20 @@ import shire.res.generated.resources.hint_settings
 @Composable
 fun InboxTopNavigation(
     title: String?,
+    hasSessions: Boolean,
     preferredSessionId: SessionId? = null,
 ) {
     TopNavigation {
         val destinationState = LocalDestinationState.current
         TopNavigationSearchOrTitle(title ?: stringResource(Res.string.app_title_short))
         if (destinationState != null) {
-            TopNavigationIcon(
-                Icons.Default.Add,
-                stringResource(Res.string.create_room)
-            ) {
-                destinationState.navigate(Destination.CreateRoom(preferredSessionId))
+            if (hasSessions) {
+                TopNavigationIcon(
+                    Icons.Default.Add,
+                    stringResource(Res.string.create_room)
+                ) {
+                    destinationState.navigate(Destination.CreateRoom(preferredSessionId))
+                }
             }
             TopNavigationIcon(
                 Icons.Default.Settings,
