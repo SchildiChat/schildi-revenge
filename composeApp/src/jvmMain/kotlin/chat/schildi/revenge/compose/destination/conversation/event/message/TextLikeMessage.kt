@@ -1,12 +1,9 @@
 package chat.schildi.revenge.compose.destination.conversation.event.message
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,7 +31,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.min
-import chat.schildi.matrixsdk.urlpreview.UrlPreviewInfo
+import androidx.compose.ui.unit.sp
 import chat.schildi.matrixsdk.urlpreview.UrlPreviewStateHolder
 import chat.schildi.revenge.Dimens
 import chat.schildi.revenge.LocalMatrixBodyDrawStyle
@@ -347,31 +344,25 @@ fun InlineImage(
         alignment = Alignment.Center,
         contentDescription = info.alt ?: info.title,
     ) {
-        AnimatedContent(
-            painter.state.collectAsState().value,
-            transitionSpec = {
-                fadeIn(
-                    animationSpec = Dimens.tween()
-                ) togetherWith fadeOut(
-                    animationSpec = Dimens.tween()
-                )
-            },
-        ) { state ->
-            when (state) {
-                is AsyncImagePainter.State.Success -> {
-                    SubcomposeAsyncImageContent(modifier)
-                    LaunchedEffect(state.result) {
-                        onPainterSuccess(state.result)
-                    }
+        when (val state = painter.state.collectAsState().value) {
+            is AsyncImagePainter.State.Success -> {
+                SubcomposeAsyncImageContent(modifier)
+                LaunchedEffect(state.result) {
+                    onPainterSuccess(state.result)
                 }
-                else -> {
-                    Text(
-                        info.alt ?: info.title ?: MessageFormatDefaults.INLINE_IMAGE_PLACEHOLDER,
-                        modifier,
-                        style = textStyle,
-                        color = textColor,
+            }
+            else -> {
+                Text(
+                    info.alt ?: info.title ?: MessageFormatDefaults.INLINE_IMAGE_PLACEHOLDER,
+                    modifier,
+                    style = textStyle,
+                    color = textColor,
+                    autoSize = TextAutoSize.StepBased(
+                        minFontSize = 11.sp,
+                        maxFontSize = textStyle.fontSize,
+                        stepSize = 1.sp,
                     )
-                }
+                )
             }
         }
     }
