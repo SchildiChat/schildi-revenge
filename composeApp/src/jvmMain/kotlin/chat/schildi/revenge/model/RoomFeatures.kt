@@ -34,6 +34,12 @@ object RoomFeatures {
         } else {
             roomMarkdownFeatureMap[k]
         }
+    }.let {
+        if (MarkdownFeature.CODE_BLOCK in it) {
+            it + MarkdownFeature.UNCLOSED_CODE_BLOCK
+        } else {
+            it
+        }
     }.toSet()
 
     fun Map<String, Int>.hasFullFeatureSupport(
