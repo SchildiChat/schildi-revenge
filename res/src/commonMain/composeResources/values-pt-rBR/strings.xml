@@ -444,4 +444,5 @@
     <string name="action_forward">Encaminhar</string>
     <string name="pref_sender_name_colors_title">Cores do nome do remetente</string>
     <string name="pref_sender_name_colors_accent">Cor de destaque</string>
+    <string name="diagnostics_sdk_state_store">Armazenamento de estados</string>
 </resources>
