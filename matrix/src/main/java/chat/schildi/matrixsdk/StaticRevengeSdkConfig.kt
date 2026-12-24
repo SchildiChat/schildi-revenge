@@ -10,6 +10,7 @@ data class ClientCreationSettings(
     val sqlitePoolLimit: UInt,
     val enableAutomaticBackPagination: Boolean,
     val threadedUnreadCounts: Boolean,
+    val errorSendOnUnverifiedDevice: Boolean,
 )
 
 fun ScPreferencesStore.clientCreationSettingsFlow() = combinedSettingFlow { lookup ->
@@ -17,6 +18,7 @@ fun ScPreferencesStore.clientCreationSettingsFlow() = combinedSettingFlow { look
         sqlitePoolLimit = ScPrefs.SDK_SQLITE_MAX_POOL_SIZE.safeLookup(lookup).toUInt(),
         enableAutomaticBackPagination = ScPrefs.AUTOMATIC_BACK_PAGINATION.safeLookup(lookup),
         threadedUnreadCounts = ScPrefs.THREADED_UNREAD_COUNTS.safeLookup(lookup),
+        errorSendOnUnverifiedDevice = ScPrefs.ERROR_SEND_ON_UNVERIFIED_DEVICE.safeLookup(lookup),
     )
 }
 

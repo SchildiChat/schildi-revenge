@@ -173,7 +173,7 @@ class RustMatrixClientFactory(
             .autoEnableBackups(autoEnableEncryption)
             .autoEnableCrossSigning(autoEnableEncryption)
             .roomKeyRecipientStrategy(
-                strategy = if (featureFlagService.isFeatureEnabled(FeatureFlags.OnlySignedDeviceIsolationMode)) {
+                strategy = if (!StaticRevengeSdkConfig.requireClientCreationSettings().errorSendOnUnverifiedDevice /* featureFlagService.isFeatureEnabled(FeatureFlags.OnlySignedDeviceIsolationMode) */) {
                     CollectStrategy.IDENTITY_BASED_STRATEGY
                 } else {
                     CollectStrategy.ERROR_ON_VERIFIED_USER_PROBLEM

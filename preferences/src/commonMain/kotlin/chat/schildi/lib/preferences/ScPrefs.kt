@@ -160,6 +160,8 @@ import shire.res.generated.resources.pref_dev_quick_options_summary
 import shire.res.generated.resources.pref_dev_quick_options_title
 import shire.res.generated.resources.pref_dual_mention_unread_counts_summary
 import shire.res.generated.resources.pref_dual_mention_unread_counts_title
+import shire.res.generated.resources.pref_error_send_on_unverified_device_summary
+import shire.res.generated.resources.pref_error_send_on_unverified_device_title
 import shire.res.generated.resources.pref_force_fcm_distributor_summary
 import shire.res.generated.resources.pref_force_fcm_distributor_title
 import shire.res.generated.resources.pref_indicate_unread_count_underestimates_summary
@@ -608,6 +610,7 @@ object ScPrefs {
     val SHOW_ADVANCED_ROOM_CREATION_PARAMETERS = ScBoolPref("SHOW_ADVANCED_ROOM_CREATION_PARAMETERS", false, Res.string.pref_show_advanced_room_creation_parameters_title, Res.string.pref_show_advanced_room_creation_parameters_summary)
     val AUTOMATIC_BACK_PAGINATION = ScBoolPref("AUTOMATIC_BACK_PAGINATION", false, Res.string.pref_automatic_back_pagination_title)
     val THREADED_UNREAD_COUNTS = ScBoolPref("THREADED_UNREAD_COUNTS", true, Res.string.pref_threaded_unread_counts_title, Res.string.pref_threaded_unread_counts_summary)
+    val ERROR_SEND_ON_UNVERIFIED_DEVICE = ScBoolPref("ERROR_SEND_ON_UNVERIFIED_DEVICE", false, Res.string.pref_error_send_on_unverified_device_title, Res.string.pref_error_send_on_unverified_device_summary)
 
     // Advanced / low-level stuff
     val SKIKO_VSYNC = ScBoolPref("SKIKO_VSYNC", true, Res.string.pref_skiko_vsync_title, Res.string.pref_skiko_vsync_summary, requiresWindowRecreation = true, supportedOnPlatform = scPrefPlatformSupport.desktopOnly)
@@ -620,6 +623,7 @@ object ScPrefs {
             VIEW_HIDDEN_EVENTS,
             AUTOMATIC_BACK_PAGINATION,
             THREADED_UNREAD_COUNTS,
+            ERROR_SEND_ON_UNVERIFIED_DEVICE,
             ALWAYS_SHOW_SDK_UNREAD_LINE,
             FORCE_OPEN_AT_UNREAD,
             RENDER_SPACE_ORDER_KEYS,
