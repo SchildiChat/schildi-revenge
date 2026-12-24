@@ -268,6 +268,11 @@ fun InboxScreen(
                         val extraContentPadding = LocalDensity.current.run {
                             PaddingValues(top = incomingShareHeight.intValue.toDp())
                         }
+                        LaunchedEffect(incomingShareHeight.intValue) {
+                            if (incomingShareHeight.intValue > 0) {
+                                listState.animateScrollToItem(0)
+                            }
+                        }
                         LazyColumn(
                             modifier = contentModifier.fillMaxSize(),
                             state = listState,
