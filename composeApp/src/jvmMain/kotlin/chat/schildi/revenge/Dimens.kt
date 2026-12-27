@@ -46,6 +46,8 @@ object Dimens {
         val smallIcon = 16.dp
         val spaceSwipeIndicator = 48.dp
         val incomingShareAttachmentMaxHeight = 128.dp
+        val unreadBadgeMinSize = 24.dp
+        val unreadBadgeShape = RoundedCornerShape(30.dp)
     }
 
     val animationDurationQuickMs = 50

@@ -2,7 +2,6 @@ package chat.schildi.revenge.compose.destination.inbox
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Edit
@@ -399,13 +397,16 @@ private fun RowScope.ScLastMessageAndIndicatorRow(
                 )
             }
         }
-        Text(
-            text = messagePreview,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
+        if (messagePreview.isNotBlank()) {
+            Text(
+                text = messagePreview,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.heightIn(min = Dimens.Inbox.unreadBadgeMinSize),
+            )
+        }
     }
 
     // Unread
@@ -540,11 +541,14 @@ private fun ScUnreadCounter(
         modifier = modifier
             .let {
                 if (outlinedBadge)
-                    it.border(2.dp, badgeColor, RoundedCornerShape(30.dp))
+                    it.border(2.dp, badgeColor, Dimens.Inbox.unreadBadgeShape)
                 else
-                    it.background(badgeColor, RoundedCornerShape(30.dp))
+                    it.background(badgeColor, Dimens.Inbox.unreadBadgeShape)
             }
-            .sizeIn(minWidth = 24.dp, minHeight = 24.dp)
+            .sizeIn(
+                minWidth = Dimens.Inbox.unreadBadgeMinSize,
+                minHeight = Dimens.Inbox.unreadBadgeMinSize,
+            )
     ) {
         Text(
             text = count,
