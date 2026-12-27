@@ -12,9 +12,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import chat.schildi.revenge.Dimens
 import chat.schildi.theme.ScColors
-import chat.schildi.theme.scExposures
 import kotlin.math.min
 
 enum class DebugLinePosition {
@@ -40,11 +41,7 @@ fun TimelineItemDebugLine(
         DebugLinePosition.Above -> {
             HorizontalTimelineItemDebugLine(
                 instance.color(),
-                modifier
-                    .padding(
-                        vertical = Dimens.Conversation.unreadLinePadding,
-                        horizontal = Dimens.windowPadding,
-                    )
+                modifier,
             )
         }
         DebugLinePosition.Start -> return
@@ -80,13 +77,21 @@ private fun HorizontalTimelineItemDebugLine(color: Color, modifier: Modifier = M
     Canvas(
         modifier
             .fillMaxWidth()
-            .height(Dimens.Conversation.newMessagesLineHeight)
+            // Zero height but draw outside of bounds, to avoid jumpy-timelines on update
+            .height(0.dp)
+            // Draw behind actual content
+            .zIndex(-1f)
+            .padding(
+                //vertical = Dimens.Conversation.unreadLinePadding,
+                horizontal = Dimens.windowPadding,
+            )
     ) {
+        val offset = Dimens.Conversation.messageSameSenderPadding.toPx() / 2
         drawLine(
             color = color,
-            start = Offset(0f, size.height / 2),
-            end = Offset(size.width, size.height / 2),
-            strokeWidth = size.height,
+            start = Offset(0f, size.height / 2 + offset),
+            end = Offset(size.width, size.height / 2 + offset),
+            strokeWidth = Dimens.Conversation.newMessagesLineHeight.toPx(),
             pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f))
         )
     }
