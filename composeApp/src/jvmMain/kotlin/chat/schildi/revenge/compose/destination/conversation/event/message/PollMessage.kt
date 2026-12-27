@@ -114,24 +114,26 @@ fun PollMessage(
             modifier = Modifier.padding(top = Dimens.listPaddingSmall),
         )
 
-        Column(
-            verticalArrangement = Dimens.verticalArrangementSmall,
-            modifier = Modifier.padding(top = Dimens.listPaddingSmall)
-        ) {
-            content.answers.forEach { answer ->
-                key(answer.id) {
-                    val isMyVote = answer.id in currentSelection
-                    val enabled =
-                        content.endTime == null && (isMyVote || maxSelections == 1L || !atCap) && LocalMessageRenderContext.current == MessageRenderContext.NORMAL
-                    PollAnswerOption(
-                        pollStartId = eventId,
-                        poll = content,
-                        answer = answer,
-                        isMyVote = isMyVote,
-                        enabled = enabled,
-                        roomMembersById = roomMembersById,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+        if (LocalMessageRenderContext.current == MessageRenderContext.NORMAL) {
+            Column(
+                verticalArrangement = Dimens.verticalArrangementSmall,
+                modifier = Modifier.padding(top = Dimens.listPaddingSmall)
+            ) {
+                content.answers.forEach { answer ->
+                    key(answer.id) {
+                        val isMyVote = answer.id in currentSelection
+                        val enabled =
+                            content.endTime == null && (isMyVote || maxSelections == 1L || !atCap) && LocalMessageRenderContext.current == MessageRenderContext.NORMAL
+                        PollAnswerOption(
+                            pollStartId = eventId,
+                            poll = content,
+                            answer = answer,
+                            isMyVote = isMyVote,
+                            enabled = enabled,
+                            roomMembersById = roomMembersById,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
         }
