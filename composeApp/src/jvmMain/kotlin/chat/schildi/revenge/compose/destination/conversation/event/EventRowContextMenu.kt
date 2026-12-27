@@ -53,6 +53,7 @@ import io.element.android.libraries.matrix.api.timeline.item.event.EventTimeline
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageContent
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageTypeWithAttachment
 import io.element.android.libraries.matrix.api.timeline.item.event.PollContent
+import io.element.android.libraries.matrix.api.timeline.item.event.StickerContent
 import io.element.android.libraries.matrix.api.timeline.item.event.UnknownContent
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -94,11 +95,14 @@ fun EventTimelineItem.contextMenu(
     modeSupportsComposer: Boolean,
 ): ImmutableList<ContextMenuEntry> {
     val messageContent = content as? MessageContent
+    val stickerContent = content as? StickerContent
     val pollContent = content as? PollContent
+    val rendersAsMessage = messageContent != null || stickerContent != null || pollContent != null
     val showDevTools = ScPrefs.DEV_QUICK_OPTIONS.value()
-    if (messageContent == null && pollContent == null && !showDevTools) {
+    if (!rendersAsMessage && !showDevTools) {
         return persistentListOf()
     }
+    val inReplyTo = messageContent?.inReplyTo ?: stickerContent?.inReplyTo
     val canRedact = if (isOwn) {
         permissions?.canRedactOwn ?: true
     } else {
@@ -124,7 +128,7 @@ fun EventTimelineItem.contextMenu(
             rememberVectorPainter(Icons.Default.Navigation),
             Action.Event.JumpToRepliedTo,
             keyboardShortcut = Key.J,
-        ).takeIf { messageContent?.inReplyTo != null && usesKeyboard },
+        ).takeIf { inReplyTo != null && usesKeyboard },
         ContextMenuActionEntry(
             Res.string.action_jump_to_related_message.toStringHolder(),
             rememberVectorPainter(Icons.Default.Navigation),
@@ -143,7 +147,7 @@ fun EventTimelineItem.contextMenu(
             rememberVectorPainter(Icons.AutoMirrored.Default.Reply),
             Action.Event.ComposeReply,
             keyboardShortcut = Key.R,
-        ).takeIf { messageContent != null && permissions?.canSendMessages ?: false },
+        ).takeIf { rendersAsMessage && permissions?.canSendMessages ?: false },
         ContextMenuActionEntry(
             Res.string.action_forward.toStringHolder(),
             rememberVectorPainter(Icons.AutoMirrored.Default.Forward),
@@ -156,7 +160,7 @@ fun EventTimelineItem.contextMenu(
             Action.Navigation.NavigateAuto,
             actionArgs = persistentListOf(DestinationEnum.ConversationThread.destName, sessionId.value, roomId.value, threadRootId ?: ""),
             keyboardShortcut = Key.T,
-        ).takeIf { threadRootId != null && threadRootId != currentThreadId?.value && messageContent != null },
+        ).takeIf { threadRootId != null && threadRootId != currentThreadId?.value && rendersAsMessage },
         ContextMenuActionEntry(
             Res.string.action_edit.toStringHolder(),
             rememberVectorPainter(Icons.Default.Edit),
@@ -168,7 +172,7 @@ fun EventTimelineItem.contextMenu(
             rememberVectorPainter(Icons.Default.AddReaction),
             Action.Event.ComposeReaction,
             keyboardShortcut = Key.C,
-        ).takeIf { messageContent != null && permissions?.canSendReactions ?: false },
+        ).takeIf { rendersAsMessage && permissions?.canSendReactions ?: false },
         ContextMenuActionEntry(
             Res.string.action_view_reactions.toStringHolder(),
             rememberVectorPainter(Icons.Default.EmojiPeople),

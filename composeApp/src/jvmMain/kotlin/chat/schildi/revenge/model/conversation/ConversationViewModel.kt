@@ -3062,6 +3062,7 @@ class ConversationViewModel(
 
                     Action.Event.JumpToRepliedTo -> {
                         val inReplyTo = (event.content as? MessageContent)?.inReplyTo
+                            ?: (event.content as? StickerContent)?.inReplyTo
                             ?: return@run ActionResult.Inapplicable
                         jumpToMessage(
                             action.name,
