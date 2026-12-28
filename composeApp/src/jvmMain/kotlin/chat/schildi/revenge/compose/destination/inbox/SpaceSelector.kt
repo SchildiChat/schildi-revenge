@@ -195,6 +195,7 @@ private fun ColumnScope.SpaceSelector(
     ).value
     val selectedTabRendered = selectedTab.correctDownIfNot(allowAllRooms)
     val lastScrolledToSpace = remember {  mutableStateOf<String?>(null) }
+    val inboxMaxWidth = ScPrefs.MAX_WIDTH_INBOX.value().dp
     ScrollableTabRow(
         selectedTabIndex = selectedTabRendered,
         shouldBypassScrollAnimation = {
@@ -205,6 +206,7 @@ private fun ColumnScope.SpaceSelector(
         },
         edgePadding = 0.dp,
         minTabWidth = 0.dp,
+        maxCenteredWidth = inboxMaxWidth,
         containerColor = MaterialTheme.scExposures.spaceBarBg ?: TabRowDefaults.primaryContainerColor,
         indicator = { tabPositions ->
             Box(

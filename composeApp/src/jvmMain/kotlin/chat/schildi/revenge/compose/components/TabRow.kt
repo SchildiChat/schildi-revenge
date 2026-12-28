@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastFold
 import androidx.compose.ui.util.fastForEach
@@ -834,6 +835,7 @@ fun ScrollableTabRow(
         HorizontalDivider()
     },
     shouldBypassScrollAnimation: (() -> Boolean)? = null, // SC
+    maxCenteredWidth: Dp = Dp.Infinity, // SC
     tabs: @Composable () -> Unit
 ) {
     ScrollableTabRowImp(
@@ -845,6 +847,7 @@ fun ScrollableTabRow(
         edgePadding = edgePadding,
         divider = divider,
         shouldBypassScrollAnimation = shouldBypassScrollAnimation, // SC
+        maxCenteredWidth = maxCenteredWidth, // SC
         tabs = tabs,
         minTabWidthDp = minTabWidth,
         scrollState = rememberScrollState()
@@ -863,6 +866,7 @@ private fun ScrollableTabRowImp(
         HorizontalDivider()
     },
     shouldBypassScrollAnimation: (() -> Boolean)? = null, // SC
+    maxCenteredWidth: Dp = Dp.Infinity, // SC
     tabs: @Composable () -> Unit,
     scrollState: ScrollState,
     minTabWidthDp: Dp = ScrollableTabRowMinimumTabWidth,
@@ -882,7 +886,7 @@ private fun ScrollableTabRowImp(
         SubcomposeLayout(
             Modifier
                 .fillMaxWidth()
-                .wrapContentSize(align = Alignment.CenterStart)
+                .then(MaxCenteredContentModifier(maxCenteredWidth)) // SC
                 .horizontalScrollFromVerticalWheel(scrollState) // SC
                 .horizontalScroll(scrollState)
                 .selectableGroup()
@@ -967,6 +971,61 @@ private fun ScrollableTabRowImp(
                     selectedTab = selectedTabIndex
                 )
             }
+        }
+    }
+}
+
+// SC
+private data class MaxCenteredContentModifier(
+    val maxCenteredWidth: Dp,
+) : ModifierNodeElement<MaxCenteredContentNode>() {
+
+    override fun create(): MaxCenteredContentNode {
+        return MaxCenteredContentNode(maxCenteredWidth)
+    }
+
+    override fun update(node: MaxCenteredContentNode) {
+        node.maxCenteredWidth = maxCenteredWidth
+    }
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "maxCenteredContent"
+        properties["maxCenteredWidth"] = maxCenteredWidth
+    }
+}
+
+/**
+ * SC:
+ * - Content smaller then [maxCenteredWidth] gets start-aligned within a centered block of size [maxCenteredWidth]
+ *   if [maxCenteredWidth] is smaller than actual available width
+ * - Content bigger then [maxCenteredWidth] is allowed to grow bigger but remains centered in available width
+ * - If available width is smaller than content width or [maxCenteredWidth], do normal start-aligned layout
+ */
+private class MaxCenteredContentNode(
+    var maxCenteredWidth: Dp,
+) : Modifier.Node(), LayoutModifierNode {
+
+    override fun MeasureScope.measure(
+        measurable: Measurable,
+        constraints: Constraints,
+    ): MeasureResult {
+        val placeable = measurable.measure(
+            constraints.copy(minWidth = 0, minHeight = 0)
+        )
+        val width = placeable.width.coerceIn(constraints.minWidth, constraints.maxWidth)
+        val height = placeable.height.coerceIn(constraints.minHeight, constraints.maxHeight)
+        val thresholdPx =
+            if (maxCenteredWidth.value.isFinite()) maxCenteredWidth.roundToPx() else Int.MAX_VALUE
+        val blockWidth = maxOf(placeable.width, thresholdPx).coerceAtMost(width)
+        val blockStart = (width - blockWidth) / 2
+        val x =
+            if (layoutDirection == LayoutDirection.Ltr) {
+                blockStart
+            } else {
+                blockStart + blockWidth - placeable.width
+            }
+        return layout(width, height) {
+            placeable.place(x, (height - placeable.height) / 2)
         }
     }
 }
