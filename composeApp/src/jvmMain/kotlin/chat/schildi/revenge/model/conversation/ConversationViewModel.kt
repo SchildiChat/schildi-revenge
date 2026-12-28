@@ -2624,6 +2624,15 @@ class ConversationViewModel(
                     it
                 }
             }.let {
+                if ((event.content as? MessageContent)?.isEdited != true) {
+                    it - setOf(
+                        Action.Event.CopyEditedEventSource,
+                        Action.Event.ViewEditedEventSource,
+                    )
+                } else {
+                    it
+                }
+            }.let {
                 if (event.localSendState !is LocalEventSendState.Failed) {
                     it - setOf(Action.Event.RetrySend)
                 } else {
@@ -2848,6 +2857,17 @@ class ConversationViewModel(
                     Action.Event.ViewEventSource -> {
                         event.timelineItemDebugInfoProvider().originalJson?.toPrettyJson()?.let { eventSource ->
                             if (action == Action.Event.CopyEventSource) {
+                                copyToClipboard(eventSource, Res.string.command_copy_name_event_source.toStringHolder())
+                            } else {
+                                viewInExternalApp(eventSource, ".json")
+                            }
+                        } ?: ActionResult.Inapplicable
+                    }
+
+                    Action.Event.CopyEditedEventSource,
+                    Action.Event.ViewEditedEventSource -> {
+                        event.timelineItemDebugInfoProvider().latestEditedJson?.toPrettyJson()?.let { eventSource ->
+                            if (action == Action.Event.CopyEditedEventSource) {
                                 copyToClipboard(eventSource, Res.string.command_copy_name_event_source.toStringHolder())
                             } else {
                                 viewInExternalApp(eventSource, ".json")

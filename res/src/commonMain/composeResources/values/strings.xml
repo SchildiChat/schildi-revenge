@@ -187,7 +187,9 @@
     <string name="action_enter_command_mode">Command…</string>
     <string name="action_account_management">Manage accounts</string>
     <string name="action_view_event_source">View event source</string>
+    <string name="action_view_edited_event_source">View edited event source</string>
     <string name="action_copy_event_source">Copy event source</string>
+    <string name="action_copy_edited_event_source">Copy edited event source</string>
     <string name="action_copy_event_source_content">Copy event content</string>
     <string name="action_load_event_source_into_composer">Compose from source</string>
     <string name="action_create">Create</string>

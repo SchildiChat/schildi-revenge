@@ -60,6 +60,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import shire.res.generated.resources.Res
 import shire.res.generated.resources.action_copy_body
+import shire.res.generated.resources.action_copy_edited_event_source
 import shire.res.generated.resources.action_copy_event_source
 import shire.res.generated.resources.action_copy_event_source_content
 import shire.res.generated.resources.action_download
@@ -78,6 +79,7 @@ import shire.res.generated.resources.action_react
 import shire.res.generated.resources.action_redact
 import shire.res.generated.resources.action_reply
 import shire.res.generated.resources.action_thread
+import shire.res.generated.resources.action_view_edited_event_source
 import shire.res.generated.resources.action_view_event_source
 import shire.res.generated.resources.action_view_reactions
 import shire.res.generated.resources.action_view_read_receipts
@@ -272,6 +274,7 @@ fun EventTimelineItem.contextMenu(
         *eventDevToolsOptions(
             enabled = showDevTools,
             canLoadEventSource = modeSupportsComposer && permissions?.canSendMessages != false && !content.isStateEvent(),
+            isEdited = messageContent?.isEdited == true,
         ).toTypedArray(),
         enterCommandModeContextMenuAction(),
     ).toPersistentList()
@@ -281,6 +284,7 @@ fun EventTimelineItem.contextMenu(
 private fun eventDevToolsOptions(
     enabled: Boolean,
     canLoadEventSource: Boolean,
+    isEdited: Boolean,
 ) = if (enabled) {
     persistentListOf(
         ContextMenuSubmenuEntry(
@@ -302,6 +306,20 @@ private fun eventDevToolsOptions(
                     keyboardShortcut = Key.Y,
                     dismissParentsOnAutoClose = true,
                 ),
+                ContextMenuActionEntry(
+                    Res.string.action_view_edited_event_source.toStringHolder(),
+                    rememberVectorPainter(Icons.Default.Code),
+                    Action.Event.ViewEditedEventSource,
+                    keyboardShortcut = Key.V,
+                    dismissParentsOnAutoClose = true,
+                ).takeIf { isEdited },
+                ContextMenuActionEntry(
+                    Res.string.action_copy_edited_event_source.toStringHolder(),
+                    rememberVectorPainter(Icons.Default.CopyAll),
+                    Action.Event.CopyEditedEventSource,
+                    keyboardShortcut = Key.E,
+                    dismissParentsOnAutoClose = true,
+                ).takeIf { isEdited },
                 ContextMenuActionEntry(
                     Res.string.action_copy_event_source_content.toStringHolder(),
                     rememberVectorPainter(Icons.Default.ContentCopy),

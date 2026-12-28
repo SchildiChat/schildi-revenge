@@ -281,6 +281,8 @@ sealed interface Action {
         CopyFormattedBody,
         CopyEventSource,
         ViewEventSource(aliases = listOf("viewEventSource")),
+        CopyEditedEventSource,
+        ViewEditedEventSource(aliases = listOf("viewEditedEventSource")),
         CopyEventSourceContent,
         LoadEventSourceIntoComposer,
         CopyRawEventSource,
