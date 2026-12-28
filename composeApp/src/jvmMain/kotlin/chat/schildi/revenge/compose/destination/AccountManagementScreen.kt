@@ -168,7 +168,9 @@ fun AccountManagementScreen(
                         )
                     }
                     item(key = "new") {
-                        NewLogin(viewModel)
+                        NewLogin(viewModel) {
+                            listState.animateScrollToItem(listState.layoutInfo.totalItemsCount - 1)
+                        }
                     }
                 }
             }
@@ -359,7 +361,10 @@ private fun AccountStatusIcon(
 }
 
 @Composable
-private fun NewLogin(viewModel: AccountManagementViewModel) {
+private fun NewLogin(
+    viewModel: AccountManagementViewModel,
+    scrollToBottom: suspend () -> Unit,
+) {
     val setHomeserverInProgress = remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val actionContext = currentActionContext()
@@ -479,6 +484,11 @@ private fun NewLogin(viewModel: AccountManagementViewModel) {
                         }
                     }
                 }
+            }
+        }
+        LaunchedEffect(loginVariant, hsDetails) {
+            if (hsDetails != null) {
+                scrollToBottom()
             }
         }
         when (loginVariant) {
