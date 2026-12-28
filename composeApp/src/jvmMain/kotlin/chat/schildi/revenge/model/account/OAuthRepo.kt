@@ -32,6 +32,10 @@ class OAuthRepo(
         _state.value = OAuthLoginState.Waiting(details)
     }
 
+    fun onOAuthRequestFailed(t: Throwable) {
+        _state.value = OAuthLoginState.AuthenticationResult(Result.failure(t))
+    }
+
     fun onOAuthRequestCancelled() {
         _state.value = OAuthLoginState.Cancelled
     }

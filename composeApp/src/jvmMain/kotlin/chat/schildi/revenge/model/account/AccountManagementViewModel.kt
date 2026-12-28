@@ -123,7 +123,7 @@ class AccountManagementViewModel(
             log.i { "Opened browser login" }
         }.onFailure { failure ->
             log.w("Failed to log in with browser", failure)
-            oAuthRepo.onOAuthRequestCancelled()
+            oAuthRepo.onOAuthRequestFailed(failure)
         }
     }
 

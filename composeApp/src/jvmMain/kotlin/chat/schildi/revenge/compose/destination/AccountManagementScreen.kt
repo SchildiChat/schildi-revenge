@@ -456,6 +456,10 @@ private fun NewLogin(viewModel: AccountManagementViewModel) {
                                                 it.supportsOAuthLogin -> {
                                                     loginVariant = LoginVariant.OAUTH
                                                     viewModel.loginWithBrowser(actionContext)
+                                                        .onFailure {
+                                                            loginError.value = it.message ?: it.toString()
+                                                            loginVariant = null
+                                                        }
                                                 }
 
                                                 it.supportsPasswordLogin -> {
@@ -491,6 +495,10 @@ private fun NewLogin(viewModel: AccountManagementViewModel) {
                                 loginVariant = LoginVariant.OAUTH
                                 scope.launch {
                                     viewModel.loginWithBrowser(actionContext)
+                                        .onFailure {
+                                            loginError.value = it.message ?: it.toString()
+                                            loginVariant = null
+                                        }
                                 }
                                 true
                             }
@@ -520,6 +528,10 @@ private fun NewLogin(viewModel: AccountManagementViewModel) {
                 ) {
                     scope.launch {
                         viewModel.loginWithBrowser(actionContext)
+                            .onFailure {
+                                loginError.value = it.message ?: it.toString()
+                                loginVariant = null
+                            }
                     }
                     true
                 }
