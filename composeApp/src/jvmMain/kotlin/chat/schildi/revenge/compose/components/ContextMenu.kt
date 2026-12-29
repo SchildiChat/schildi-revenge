@@ -1,7 +1,6 @@
 package chat.schildi.revenge.compose.components
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.size
@@ -17,6 +16,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -114,20 +114,37 @@ data class ContextMenuSubmenuEntry(
 /**
  * @param focusId: The focus ID of the keyFocusable to operate the action on.
  * @param menuId: The ID of the menu, should be equal to [focusId] except for submenus.
+ * @param parentMenuId: the menuId of the parent menu in case of submenus.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun WithContextMenu(
     focusId: Uuid,
     popupContent: @Composable ColumnScope.() -> Unit,
     modifier: Modifier = Modifier,
     menuId: Uuid = focusId,
+    parentMenuId: Uuid? = null,
     content: @Composable () -> Unit,
 ) {
     val keyHandler = LocalKeyboardActionHandler.current
     val currentMenu = keyHandler.currentOpenContextMenu.collectAsState().value
-    val expanded = currentMenu?.hasMenu(menuId) == true
-    val hasChild = expanded && currentMenu.menuId != menuId
+
+    // Remember last shown detached menu for hide animation
+    var lastDetachedMenu by remember { mutableStateOf<Pair<Uuid, ImmutableList<ContextMenuEntry>>?>(null) }
+
+    val hasMyMenu = currentMenu?.hasMenu(menuId) == true
+    val openDetachedMenu = currentMenu?.root
+        ?.takeIf { !hasMyMenu && parentMenuId == null && it.focusId == focusId }
+        ?.let { root -> root.detachedEntries?.let { root.menuId to it } }
+    val expanded = hasMyMenu || openDetachedMenu != null
+
+    SideEffect(expanded, openDetachedMenu) {
+        if (expanded) {
+            lastDetachedMenu = openDetachedMenu
+        }
+    }
+
+    val renderedDetachedMenu = if (expanded) openDetachedMenu else lastDetachedMenu
+    val hasChild = expanded && currentMenu.menuId != (openDetachedMenu?.first ?: menuId)
     var anchorBounds by remember { mutableStateOf<Rect?>(null) }
     var pointerPositionOnOpen by remember { mutableStateOf<Offset?>(null) }
     val density = LocalDensity.current
@@ -169,10 +186,22 @@ fun WithContextMenu(
         WithPlatformTextContextMenuDisabled {
             DropdownMenu(
                 expanded = expanded,
-                onDismissRequest = { keyHandler.dismissContextMenu(menuId) },
+                onDismissRequest = {
+                    keyHandler.dismissContextMenu(openDetachedMenu?.first ?: menuId)
+                },
                 containerColor = containerColor,
                 offset = offset,
-                content = popupContent,
+                content = {
+                    if (renderedDetachedMenu != null) {
+                        ContextMenuPopupContent(
+                            focusId = focusId,
+                            menuId = renderedDetachedMenu.first,
+                            entries = renderedDetachedMenu.second,
+                        )
+                    } else {
+                        popupContent()
+                    }
+                },
             )
             content()
         }
@@ -193,10 +222,10 @@ fun WithContextMenu(
     parentMenuId: Uuid? = null,
     content: @Composable (InteractionAction.ContextMenu?) -> Unit,
 ) {
-    val keyHandler = LocalKeyboardActionHandler.current
     WithContextMenu(
         focusId = focusId,
         menuId = menuId,
+        parentMenuId = parentMenuId,
         modifier = modifier,
         content = {
             content(
@@ -207,18 +236,32 @@ fun WithContextMenu(
             )
         },
         popupContent = {
-            entries.forEach { entry ->
-                ContextMenuDropdownMenuItem(
-                    entry = entry,
-                    focusId = focusId,
-                    menuId = menuId,
-                    onClick = {
-                        keyHandler.handleContextMenuEntry(focusId, menuId, entry)
-                    }
-                )
-            }
+            ContextMenuPopupContent(
+                focusId = focusId,
+                menuId = menuId,
+                entries = entries,
+            )
         }
     )
+}
+
+@Composable
+private fun ContextMenuPopupContent(
+    focusId: Uuid,
+    menuId: Uuid,
+    entries: ImmutableList<ContextMenuEntry>,
+) {
+    val keyHandler = LocalKeyboardActionHandler.current
+    entries.forEach { entry ->
+        ContextMenuDropdownMenuItem(
+            entry = entry,
+            focusId = focusId,
+            menuId = menuId,
+            onClick = {
+                keyHandler.handleContextMenuEntry(focusId, menuId, entry)
+            }
+        )
+    }
 }
 
 // Re-usable action for command mode

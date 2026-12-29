@@ -38,6 +38,7 @@ import chat.schildi.revenge.actions.UserIdSuggestion
 import chat.schildi.revenge.actions.UserIdSuggestionsProvider
 import chat.schildi.revenge.actions.execute
 import chat.schildi.revenge.actions.ClipboardAttachment
+import chat.schildi.revenge.actions.InteractionAction
 import chat.schildi.revenge.actions.hasClipboardAttachment
 import chat.schildi.revenge.actions.launchActionAsync
 import chat.schildi.revenge.actions.mapActionResult
@@ -52,6 +53,8 @@ import chat.schildi.revenge.actions.readClipboardFiles
 import chat.schildi.revenge.actions.readClipboardHtml
 import chat.schildi.revenge.actions.readClipboardText
 import chat.schildi.revenge.actions.toActionResult
+import chat.schildi.revenge.compose.components.ContextMenuActionEntry
+import chat.schildi.revenge.compose.components.keyboardShortcutFromIndex
 import chat.schildi.revenge.compose.destination.conversation.virtual.TimelineItemDebugLineInstance
 import chat.schildi.revenge.compose.search.SearchProvider
 import chat.schildi.revenge.compose.util.insertAtCursor
@@ -159,7 +162,6 @@ import io.element.android.libraries.matrix.api.timeline.ReceiptType
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.api.timeline.item.EventThreadInfo
 import io.element.android.libraries.matrix.api.timeline.item.event.AudioMessageType
-import io.element.android.libraries.matrix.api.timeline.item.event.EmoteMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.EventOrTransactionId
 import io.element.android.libraries.matrix.api.timeline.item.event.EventTimelineItem
 import io.element.android.libraries.matrix.api.timeline.item.event.FileMessageType
@@ -172,7 +174,6 @@ import io.element.android.libraries.matrix.api.timeline.item.event.LocationMessa
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageContent
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageFormat
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageTypeWithAttachment
-import io.element.android.libraries.matrix.api.timeline.item.event.NoticeMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.OtherMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.PollContent
 import io.element.android.libraries.matrix.api.timeline.item.event.ProfileChangeContent
@@ -180,7 +181,6 @@ import io.element.android.libraries.matrix.api.timeline.item.event.RedactedConte
 import io.element.android.libraries.matrix.api.timeline.item.event.StickerContent
 import io.element.android.libraries.matrix.api.timeline.item.event.StickerMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.TextLikeMessageType
-import io.element.android.libraries.matrix.api.timeline.item.event.TextMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.UnknownContent
 import io.element.android.libraries.matrix.api.timeline.item.event.VideoMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.VoiceMessageType
@@ -271,6 +271,7 @@ import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.math.max
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.uuid.Uuid
 
 private const val TYPING_NOTICE_REPEAT_INTERVAL = 5000L
 private const val URL_PREVIEW_PREFETCH_WINDOW = 5
@@ -2608,6 +2609,7 @@ class ConversationViewModel(
                         Action.Event.CopyFormattedBody,
                         Action.Event.CopyContentLink,
                         Action.Event.OpenContentLinks,
+                        Action.Event.PromptOpenContentLink,
                         Action.Event.JumpToRepliedTo,
                     )
                 } else if (content.inReplyTo == null) {
@@ -2966,7 +2968,7 @@ class ConversationViewModel(
 
                     Action.Event.OpenContentLinks -> {
                         messageMetadata?.preFormattedContent?.let { content ->
-                            val links = content.extractUrls()
+                            val links = content.extractWebUrls()
                             if (links.isEmpty()) {
                                 ActionResult.Inapplicable
                             } else {
@@ -2978,6 +2980,35 @@ class ConversationViewModel(
                                     }
                                 }
                                 ActionResult.Success()
+                            }
+                        } ?: ActionResult.Inapplicable
+                    }
+
+                    Action.Event.PromptOpenContentLink -> {
+                        messageMetadata?.preFormattedContent?.let { content ->
+                            val links = content.extractAllLinksInOrder()
+                            if (links.isEmpty()) {
+                                ActionResult.Inapplicable
+                            } else {
+                                links.singleOrNull()?.let { [it, _] ->
+                                    openLink(it)
+                                } ?: context.focusId?.let { focusId ->
+                                    context.executeAction(
+                                        InteractionAction.ContextMenu(
+                                            focusId = focusId,
+                                            menuId = Uuid.random(),
+                                            entries = links.mapIndexed { index, [url, pretty] ->
+                                                ContextMenuActionEntry(
+                                                    title = (pretty ?: url).toStringHolder(),
+                                                    action = Action.Global.OpenLink,
+                                                    actionArgs = persistentListOf(url),
+                                                    keyboardShortcut = index.keyboardShortcutFromIndex(),
+                                                )
+                                            }.toPersistentList(),
+                                            allowDetached = true,
+                                        )
+                                    ).orActionInapplicable()
+                                }
                             }
                         } ?: ActionResult.Inapplicable
                     }

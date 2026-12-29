@@ -474,6 +474,7 @@ class CommandSuggestionsProvider(
                 ActionArgumentPrimitive.MatrixToLink,
                 ActionArgumentPrimitive.SchildiChatLegacyLink,
                 ActionArgumentPrimitive.FileUri,
+                ActionArgumentPrimitive.WebUrl,
                 ActionArgumentPrimitive.AbsoluteFilePath,
                 ActionArgumentPrimitive.OAuthCallbackPath,
                 ActionArgumentPrimitive.Json,

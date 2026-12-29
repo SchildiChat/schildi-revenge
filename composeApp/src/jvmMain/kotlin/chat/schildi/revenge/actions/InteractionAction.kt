@@ -48,6 +48,8 @@ sealed interface InteractionAction {
         val entries: ImmutableList<ContextMenuEntry>?, // null for custom data types and rendering in the popup
         val menuId: Uuid = focusId,
         val parentMenuId: Uuid? = null,
+        // Whether to allow showing the menu even if not tracked in the focusable's actions.
+        val allowDetached: Boolean = false,
     ) : InteractionAction
 
 }

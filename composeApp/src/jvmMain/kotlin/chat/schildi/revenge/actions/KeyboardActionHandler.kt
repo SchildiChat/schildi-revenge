@@ -104,6 +104,7 @@ import chat.schildi.revenge.util.tryOrNull
 import co.touchlab.kermit.Logger
 import coil3.PlatformContext
 import com.beeper.android.messageformat.MatrixToLink
+import io.element.android.appconfig.MatrixConfiguration
 import io.element.android.libraries.core.coroutine.childScope
 import io.element.android.libraries.core.extensions.flatMap
 import io.element.android.libraries.core.extensions.runCatchingExceptions
@@ -379,7 +380,10 @@ data class ContextMenuFocus(
     val focusId: Uuid,
     val menuId: Uuid,
     val parentMenu: ContextMenuFocus?,
+    val detachedEntries: ImmutableList<ContextMenuEntry>?,
 ) {
+    val root: ContextMenuFocus
+        get() = parentMenu?.root ?: this
     fun hasMenu(menuId: Uuid): Boolean =
         menuId == this.menuId || parentMenu?.hasMenu(menuId) == true
     fun find(menuId: Uuid): ContextMenuFocus? =
@@ -728,7 +732,7 @@ class KeyboardActionHandler(
                 this@KeyboardActionHandler.openLink(action.url) is ActionResult.Success
             }
 
-            is InteractionAction.ContextMenu -> openContextMenu(action.focusId, action.menuId, action.parentMenuId)
+            is InteractionAction.ContextMenu -> openContextMenu(action.focusId, action.menuId, action.parentMenuId, detachedEntries = action.entries.takeIf { action.allowDetached })
         }
     }
 
@@ -1079,7 +1083,14 @@ class KeyboardActionHandler(
                 handleContextCallbackAction(focusId, entry.action)
             }
             is ContextMenuSubmenuEntry -> {
-                openContextMenu(focusId, entry.submenuId, parentMenuId = menuId)
+                openContextMenu(
+                    focusId,
+                    entry.submenuId,
+                    parentMenuId = menuId,
+                    detachedEntries = entry.submenu.takeIf {
+                        currentOpenContextMenu.value?.takeIf { it.menuId == menuId }?.detachedEntries?.contains(entry) == true
+                    },
+                )
             }
         }
         if (entry.autoCloseMenu) {
@@ -1241,8 +1252,9 @@ class KeyboardActionHandler(
         destination: Destination?,
         destinationStateHolder: DestinationStateHolder?,
         criticalActionRequiresConfirmation: Boolean = true,
+        focusId: Uuid? = null,
     ): ActionContext = getInternalActionContext(
-        focused = currentFocused(),
+        focused = focusId?.let { focusableTargets[focusId] } ?: currentFocused(),
         criticalActionRequiresConfirmation = criticalActionRequiresConfirmation,
         keybindingConfig = UiState.keybindingsConfig.value,
         currentDestinationType = destination?.destinationId,
@@ -1296,6 +1308,7 @@ class KeyboardActionHandler(
     ) = object : InternalActionContext {
         override val platformContext: PlatformContext = this@KeyboardActionHandler.platformContext
         override val windowId = this@KeyboardActionHandler.windowId
+        override val focusId: Uuid? = focused?.id
         override fun publishMessage(message: AbstractAppMessage) =
             this@KeyboardActionHandler.publishMessage(message)
         override fun dismissMessage(uniqueId: String) =
@@ -1369,6 +1382,7 @@ class KeyboardActionHandler(
         override fun closeWindow() = this@KeyboardActionHandler.closeWindow()
         override fun closeDestination(): Boolean = destinationStateHolder?.closeScreen(this@KeyboardActionHandler) ?: closeWindow()
         override fun clearSearch(): Boolean = this@KeyboardActionHandler.clearSearch()
+        override fun executeAction(action: InteractionAction) = this@KeyboardActionHandler.executeAction(action, destinationStateHolder)
         override val focused = focused
         override val criticalActionRequiresConfirmation = criticalActionRequiresConfirmation
         override val keybindingConfig = keybindingConfig
@@ -2407,6 +2421,10 @@ class KeyboardActionHandler(
                 Action.Global.ConsumeLink -> {
                     consumeLink(args.firstOrNull().orActionValidationError())
                 }
+                Action.Global.OpenLink -> {
+                    val link = args.firstOrNull().orActionValidationError()
+                    openLink(link)
+                }
                 Action.Global.EnableImagePack -> {
                     val sessionId = SessionId(args.firstOrNull().orActionValidationError())
                     val roomId = args.getOrNull(1).orActionValidationError()
@@ -3064,15 +3082,22 @@ class KeyboardActionHandler(
         return dismissed
     }
 
-    fun openContextMenu(focusId: Uuid, menuId: Uuid = focusId, parentMenuId: Uuid? = null): Boolean {
+    fun openContextMenu(
+        focusId: Uuid,
+        menuId: Uuid = focusId,
+        parentMenuId: Uuid? = null,
+        detachedEntries: ImmutableList<ContextMenuEntry>? = null,
+    ): Boolean {
         val focusTarget = focusableTargets[focusId]
         if (focusTarget == null) {
             log.e("Tried to open context menu on unregistered target $focusId")
             return false
         }
-        focusTarget.actions?.findInteractionAction<InteractionAction.ContextMenu>()?.takeIf {
-            it.entries == null || it.entries.isNotEmpty()
-        } ?: return false
+        if (detachedEntries == null) {
+            focusTarget.actions?.findInteractionAction<InteractionAction.ContextMenu>()?.takeIf {
+                it.entries == null || it.entries.isNotEmpty()
+            } ?: return false
+        }
         if (parentMenuId != null) {
             _currentOpenContextMenu.update { current ->
                 val parent = current?.find(parentMenuId)
@@ -3083,10 +3108,11 @@ class KeyboardActionHandler(
                     focusId = focusId,
                     menuId = menuId,
                     parentMenu = parent,
+                    detachedEntries = detachedEntries,
                 )
             }
         } else {
-            _currentOpenContextMenu.value = ContextMenuFocus(focusId, menuId, null)
+            _currentOpenContextMenu.value = ContextMenuFocus(focusId, menuId, null, detachedEntries = detachedEntries)
         }
         return true
     }
@@ -3344,7 +3370,7 @@ class KeyboardActionHandler(
     fun getFilesFromClipboard(): List<File> = platformGetClipboardEntry(platformContext)?.readClipboardFiles().orEmpty()
 
     fun openLink(uri: String): ActionResult {
-        if (uri.startsWith("matrix:")) {
+        if (uri.startsWith("matrix:") || uri.startsWith(MatrixConfiguration.MATRIX_TO_PERMALINK_BASE_URL)) {
             MatrixLinkPatterns.parseMatrixLink(uri)?.let {
                 consumeLink(it)
                 return ActionResult.Success()
@@ -3406,8 +3432,12 @@ class KeyboardActionHandler(
     }
 
     private fun ContextMenuFocus.resolveMenuEntries(target: FocusTarget?): List<ContextMenuEntry>? {
-        target ?: return null
-        val action = target.actions?.findInteractionAction<InteractionAction.ContextMenu>() ?: return null
+        val action = target?.actions?.findInteractionAction<InteractionAction.ContextMenu>()
+        // Is this a non-live detached menu?
+        if (root.menuId != action?.menuId && detachedEntries != null) {
+            return detachedEntries
+        }
+        action ?: return null
         if (parentMenu == null) {
             return action.entries
         }
@@ -3584,6 +3614,16 @@ fun checkArgument(
                 null
             } else {
                 ActionResult.Malformed("Invalid file URI")
+            }
+        }
+        ActionArgumentPrimitive.WebUrl -> {
+            val uri = tryOrNull { URI(argVal) }
+            if (uri == null) {
+                ActionResult.Malformed("Invalid URI")
+            } else if (uri.scheme in listOf("http", "https")) {
+                null
+            } else {
+                ActionResult.Malformed("Invalid web url scheme ${uri.scheme}")
             }
         }
         ActionArgumentPrimitive.AbsoluteFilePath -> {
@@ -3930,6 +3970,7 @@ fun checkArguments(
 interface ActionContext {
     val platformContext: PlatformContext
     val windowId: WindowId
+    val focusId: Uuid?
     fun publishMessage(message: AbstractAppMessage)
     fun dismissMessage(uniqueId: String)
     fun copyToClipboard(
@@ -3964,6 +4005,7 @@ interface ActionContext {
     fun closeWindow(): Boolean
     fun closeDestination(): Boolean
     fun clearSearch(): Boolean
+    fun executeAction(action: InteractionAction): Boolean
     val currentDestinationType: DestinationEnum?
     val destinationStateHolder: DestinationStateHolder?
     val keybindingConfig: KeybindingConfig?
@@ -4055,12 +4097,12 @@ fun ActionContext.launchActionAsync(
 
 
 @Composable
-fun currentActionContext(): ActionContext {
+fun currentActionContext(focusId: Uuid? = null): ActionContext {
     val keyHandler = LocalKeyboardActionHandler.current
     val destinationStateHolder = LocalDestinationState.current
     val destination = destinationStateHolder?.state?.collectAsState()?.value?.destination
-    return remember(keyHandler, destinationStateHolder, destination) {
-        keyHandler.getActionContext(destination, destinationStateHolder)
+    return remember(keyHandler, destinationStateHolder, destination, focusId) {
+        keyHandler.getActionContext(destination, destinationStateHolder, focusId = focusId)
     }
 }
 

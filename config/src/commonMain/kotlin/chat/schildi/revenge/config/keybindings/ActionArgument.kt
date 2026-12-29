@@ -104,6 +104,7 @@ enum class ActionArgumentPrimitive(override val consumesTrailingArgsWithSpace: B
     MatrixToLink,
     SchildiChatLegacyLink,
     FileUri,
+    WebUrl,
     AbsoluteFilePath,
     OAuthCallbackPath,
     SpaceOrder,
