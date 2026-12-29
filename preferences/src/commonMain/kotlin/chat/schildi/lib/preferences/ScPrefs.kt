@@ -204,6 +204,8 @@ import shire.res.generated.resources.pref_hide_media_always
 import shire.res.generated.resources.pref_hide_media_never
 import shire.res.generated.resources.pref_hide_media_public
 import shire.res.generated.resources.pref_hide_media_title
+import shire.res.generated.resources.pref_hide_parent_spaces_summary
+import shire.res.generated.resources.pref_hide_parent_spaces_title
 import shire.res.generated.resources.pref_longpress_close_to_unread_summary
 import shire.res.generated.resources.pref_longpress_close_to_unread_title
 import shire.res.generated.resources.pref_mark_fully_read_on_message_send_summary
@@ -438,6 +440,7 @@ object ScPrefs {
 
     // Spaces
     val COMPACT_ROOT_SPACES = ScBoolPref("COMPACT_ROOT_SPACES", false, Res.string.pref_compact_root_spaces_title, Res.string.pref_compact_root_spaces_summary)
+    val HIDE_PARENT_SPACES = ScBoolPref("HIDE_PARENT_SPACES", false, Res.string.pref_hide_parent_spaces_title, Res.string.pref_hide_parent_spaces_summary)
     val SPACE_UNREAD_COUNTS = ScStringListPref(
         "SPACE_UNREAD_COUNTS",
         SpaceUnreadCountMode.MESSAGES,
@@ -755,6 +758,7 @@ object ScPrefs {
         ScPrefScreen("SPACES", Res.string.pref_category_spaces, Res.string.pref_category_spaces_summary, listOf(
             SPACE_UNREAD_COUNTS,
             COMPACT_ROOT_SPACES,
+            HIDE_PARENT_SPACES,
             ScPrefCategory("PSEUDO_SPACES", Res.string.pref_pseudo_spaces_title, Res.string.pref_pseudo_spaces_summary, listOf(
                 PSEUDO_SPACE_ALL_ROOMS,
                 PSEUDO_SPACE_FAVORITES,

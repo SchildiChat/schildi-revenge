@@ -638,6 +638,8 @@
 
     <string name="pref_compact_root_spaces_title">Compact root spaces</string>
     <string name="pref_compact_root_spaces_summary">Show icon without name for root spaces</string>
+    <string name="pref_hide_parent_spaces_title">Hide parent spaces</string>
+    <string name="pref_hide_parent_spaces_summary">Only show the bottom-most space hierarchy level when opening sub-spaces</string>
     <string name="pref_space_unread_counts_mode_title">Aggregated unread counts</string>
     <string name="pref_space_unread_counts_mode_messages">Count unread messages</string>
     <string name="pref_space_unread_counts_mode_chats">Count unread chats</string>

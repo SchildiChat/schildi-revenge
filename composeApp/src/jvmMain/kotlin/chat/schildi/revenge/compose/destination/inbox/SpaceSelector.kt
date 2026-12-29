@@ -145,6 +145,8 @@ fun SpaceSelectorRow(
                 )
             },
             compactTabs = ScPrefs.COMPACT_ROOT_SPACES.value(),
+            limitToOneLevel = ScPrefs.HIDE_PARENT_SPACES.value(),
+            maxCenteredWidth = ScPrefs.MAX_WIDTH_INBOX.value().dp,
             getSpaceActionProvider = getSpaceActionProvider,
         )
     }
@@ -160,6 +162,8 @@ private fun ColumnScope.SpaceSelector(
     parentSelection: ImmutableList<String>,
     selectSpace: (SpaceListDataSource.AbstractSpaceHierarchyItem?, List<String>) -> Unit,
     compactTabs: Boolean,
+    limitToOneLevel: Boolean,
+    maxCenteredWidth: Dp,
     getSpaceActionProvider: (SpaceListDataSource.SpaceHierarchyItem) -> KeyboardActionProvider<*>,
 ) {
     val selectedSpaceId = spaceSelection.firstOrNull()
@@ -183,89 +187,98 @@ private fun ColumnScope.SpaceSelector(
 
     val allowAllRooms = defaultSpace != null || ScPrefs.PSEUDO_SPACE_ALL_ROOMS.value()
 
+    val renderedSpaceChild = if (selectedSpaceIndex != -1 && expandSpaceChildren) {
+        spacesList[selectedSpaceIndex] as? SpaceListDataSource.SpaceHierarchyItem
+    } else {
+        null
+    }
+
     // Actual space tabs
-    val canExpandSelectedTab = !spacesList.getOrNull(selectedSpaceIndex)?.spaces.isNullOrEmpty()
-    val renderExpandableIndicatorInTabs = !compactTabs
-    val tabIndicatorColor = animateColorAsState(
-        targetValue = if (expandSpaceChildren || (!canExpandSelectedTab && !renderExpandableIndicatorInTabs))
-            MaterialTheme.colorScheme.secondary
-        else
-            MaterialTheme.colorScheme.primary,
-        label = "tabIndicatorColor"
-    ).value
-    val selectedTabRendered = selectedTab.correctDownIfNot(allowAllRooms)
-    val lastScrolledToSpace = remember {  mutableStateOf<String?>(null) }
-    val inboxMaxWidth = ScPrefs.MAX_WIDTH_INBOX.value().dp
-    ScrollableTabRow(
-        selectedTabIndex = selectedTabRendered,
-        shouldBypassScrollAnimation = {
-            // When this is the first space we render, or the rendered space remains the same, don't animate.
-            (lastScrolledToSpace.value?.let { it == selectedSpaceId } ?: true).also {
-                lastScrolledToSpace.value = selectedSpaceId
-            }
-        },
-        edgePadding = 0.dp,
-        minTabWidth = 0.dp,
-        maxCenteredWidth = inboxMaxWidth,
-        containerColor = MaterialTheme.scExposures.spaceBarBg ?: TabRowDefaults.primaryContainerColor,
-        indicator = { tabPositions ->
-            Box(
-                Modifier
-                    .tabIndicatorOffset(tabPositions.getOrNull(selectedTabRendered) ?: tabPositions[0])
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp)
-                    .height(3.dp)
-                    .background(color = tabIndicatorColor, shape = RoundedCornerShape(1.5.dp))
-            )
-        },
-    ) {
-        if (allowAllRooms) {
-            if (defaultSpace != null) {
-                SpaceTab(
-                    defaultSpace,
-                    selectedTab == 0,
-                    expandSpaceChildren,
-                    false,
-                    compactTabs,
-                    getSpaceActionProvider,
-                    reorderParentAction,
-                ) {
-                    if (selectedTab != 0) {
-                        selectSpace(null, parentSelection)
-                    }
+    if (!limitToOneLevel || renderedSpaceChild == null) {
+        val canExpandSelectedTab = !spacesList.getOrNull(selectedSpaceIndex)?.spaces.isNullOrEmpty()
+        val renderExpandableIndicatorInTabs = !compactTabs
+        val tabIndicatorColor = animateColorAsState(
+            targetValue = if (expandSpaceChildren || (!canExpandSelectedTab && !renderExpandableIndicatorInTabs))
+                MaterialTheme.colorScheme.secondary
+            else
+                MaterialTheme.colorScheme.primary,
+            label = "tabIndicatorColor"
+        ).value
+        val selectedTabRendered = selectedTab.correctDownIfNot(allowAllRooms)
+        val lastScrolledToSpace = remember { mutableStateOf<String?>(null) }
+        ScrollableTabRow(
+            selectedTabIndex = selectedTabRendered,
+            shouldBypassScrollAnimation = {
+                // When this is the first space we render, or the rendered space remains the same, don't animate.
+                (lastScrolledToSpace.value?.let { it == selectedSpaceId } ?: true).also {
+                    lastScrolledToSpace.value = selectedSpaceId
                 }
-            } else {
-                ShowAllTab(totalUnreadCounts, selectedTab == 0, expandSpaceChildren, compactTabs) {
-                    if (selectedTab != 0) {
-                        selectSpace(null, parentSelection)
-                    }
-                }
-            }
-        }
-        spacesList.forEachIndexed { index, space ->
-            val selected = selectedSpaceIndex == index
-            key(space.selectionId) {
-                SpaceTab(
-                    space,
-                    selected,
-                    expandSpaceChildren,
-                    renderExpandableIndicatorInTabs && space.spaces.isNotEmpty(),
-                    compactTabs,
-                    getSpaceActionProvider,
-                    reorderParentAction,
-                ) {
-                    if (selectedSpaceIndex == index) {
-                        if (expandSpaceChildren) {
-                            // In case we selected a child, need to re-select this space
-                            if (childSelections.isNotEmpty()) {
-                                selectSpace(spacesList[index], parentSelection)
-                            }
-                        } else if (space.spaces.isNotEmpty()) {
-                            // Null means we expand it
-                            selectSpace(null, parentSelection + spacesList[index].selectionId)
+            },
+            edgePadding = 0.dp,
+            minTabWidth = 0.dp,
+            maxCenteredWidth = maxCenteredWidth,
+            containerColor = MaterialTheme.scExposures.spaceBarBg ?: TabRowDefaults.primaryContainerColor,
+            indicator = { tabPositions ->
+                Box(
+                    Modifier
+                        .tabIndicatorOffset(tabPositions.getOrNull(selectedTabRendered) ?: tabPositions[0])
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp)
+                        .height(3.dp)
+                        .background(color = tabIndicatorColor, shape = RoundedCornerShape(1.5.dp))
+                )
+            },
+        ) {
+            if (allowAllRooms) {
+                if (defaultSpace != null) {
+                    SpaceTab(
+                        defaultSpace,
+                        selectedTab == 0,
+                        expandSpaceChildren,
+                        false,
+                        compactTabs,
+                        getSpaceActionProvider,
+                        reorderParentAction,
+                    ) {
+                        if (selectedTab != 0) {
+                            selectSpace(null, parentSelection)
+                        } else if (parentSelection.isNotEmpty()) {
+                            selectSpace(defaultSpace, parentSelection.take(parentSelection.size - 1))
                         }
-                    } else {
-                        selectSpace(spacesList[index], parentSelection)
+                    }
+                } else {
+                    ShowAllTab(totalUnreadCounts, selectedTab == 0, expandSpaceChildren, compactTabs) {
+                        if (selectedTab != 0) {
+                            selectSpace(null, parentSelection)
+                        }
+                    }
+                }
+            }
+            spacesList.forEachIndexed { index, space ->
+                val selected = selectedSpaceIndex == index
+                key(space.selectionId) {
+                    SpaceTab(
+                        space,
+                        selected,
+                        expandSpaceChildren,
+                        renderExpandableIndicatorInTabs && space.spaces.isNotEmpty(),
+                        compactTabs,
+                        getSpaceActionProvider,
+                        reorderParentAction,
+                    ) {
+                        if (selectedSpaceIndex == index) {
+                            if (expandSpaceChildren) {
+                                // In case we selected a child, need to re-select this space
+                                if (childSelections.isNotEmpty()) {
+                                    selectSpace(spacesList[index], parentSelection)
+                                }
+                            } else if (space.spaces.isNotEmpty()) {
+                                // Null means we expand it
+                                selectSpace(null, parentSelection + spacesList[index].selectionId)
+                            }
+                        } else {
+                            selectSpace(spacesList[index], parentSelection)
+                        }
                     }
                 }
             }
@@ -273,21 +286,20 @@ private fun ColumnScope.SpaceSelector(
     }
 
     // Child spaces if expanded
-    if (selectedSpaceIndex != -1 && expandSpaceChildren) {
-        val safeSpace = spacesList[selectedSpaceIndex] as? SpaceListDataSource.SpaceHierarchyItem
-        if (safeSpace != null) {
-            SpaceSelector(
-                lazyListState = lazyListState,
-                spacesList = safeSpace.spaces,
-                totalUnreadCounts = totalUnreadCounts,
-                selectSpace = selectSpace,
-                spaceSelection = childSelections,
-                defaultSpace = spacesList[selectedSpaceIndex],
-                parentSelection = (parentSelection + listOf(spacesList[selectedSpaceIndex].selectionId)).toImmutableList(),
-                compactTabs = false,
-                getSpaceActionProvider = getSpaceActionProvider,
-            )
-        }
+    if (renderedSpaceChild != null) {
+        SpaceSelector(
+            lazyListState = lazyListState,
+            spacesList = renderedSpaceChild.spaces,
+            totalUnreadCounts = totalUnreadCounts,
+            selectSpace = selectSpace,
+            spaceSelection = childSelections,
+            defaultSpace = spacesList[selectedSpaceIndex],
+            parentSelection = (parentSelection + listOf(spacesList[selectedSpaceIndex].selectionId)).toImmutableList(),
+            compactTabs = false,
+            limitToOneLevel = limitToOneLevel,
+            maxCenteredWidth = maxCenteredWidth,
+            getSpaceActionProvider = getSpaceActionProvider,
+        )
     }
 }
 
