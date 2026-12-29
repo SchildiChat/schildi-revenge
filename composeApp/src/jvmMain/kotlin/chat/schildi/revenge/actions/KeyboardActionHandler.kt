@@ -191,7 +191,8 @@ private data class FocusTarget(
     val parent: FocusParent?,
     val role: FocusRole,
     val coordinates: Rect,
-    val isFullyVisible: Boolean,
+    val unclippedCoordinates: Rect,
+    val isFullyVisibleOrTooBigToFit: Boolean,
     val focusRequester: AbstractFocusRequester,
     val destinationStateHolder: DestinationStateHolder?,
     val actions: ActionProvider?,
@@ -621,7 +622,7 @@ class KeyboardActionHandler(
         } else {
             focusableTargets.values.filter {
                 (roles.isEmpty() || it.role in roles) &&
-                        (allowPartial || it.isFullyVisible) &&
+                        (allowPartial || it.isFullyVisibleOrTooBigToFit) &&
                         (parentId == null || it.parent?.uuid == parentId)
             }
         }
@@ -2851,17 +2852,42 @@ class KeyboardActionHandler(
         role: FocusRole = FocusRole.LIST_ITEM,
     ) {
         val bounds = try {
-            coordinates.boundsInWindow()
+            coordinates.boundsInWindow(clipBounds = true)
         } catch (e: IllegalStateException) {
             unregisterFocusTarget(target)
             return
+        }
+        val unclippedBounds = try {
+            coordinates.boundsInWindow(clipBounds = false)
+        } catch (e: IllegalStateException) {
+            unregisterFocusTarget(target)
+            return
+        }
+        val isFullyVisible = bounds.size.toIntSize() == coordinates.size
+        val isFullyVisibleOrTooBigToFit = isFullyVisible || run {
+            // Check if the item is "as visible as it gets" considering window bounds.
+            // Window bounds are not ideal, but neither are parent direct bounds, as just from bounds we don't know
+            // what is actually the scrollable part. We can do some heuristic based on roles though
+            var bestParent = parent?.uuid?.let { focusableTargets[it] }
+            while (bestParent != null) {
+                when (bestParent.role) {
+                    FocusRole.CONTAINER,
+                    FocusRole.DESTINATION_ROOT_CONTAINER,
+                    FocusRole.NESTING_DESTINATION_ROOT_CONTAINER -> break
+                    else -> bestParent = bestParent.parent?.uuid?.let { focusableTargets[it] }
+                }
+            }
+            val parentBounds = bestParent?.unclippedCoordinates ?: windowCoordinates ?: return@run false
+            (parentBounds.containsWidth(unclippedBounds) || unclippedBounds.containsWidth(parentBounds)) &&
+                    (parentBounds.containsHeight(unclippedBounds) || unclippedBounds.containsHeight(parentBounds))
         }
         focusableTargets[target] = FocusTarget(
             target,
             parent,
             role,
             bounds,
-            bounds.size.toIntSize() == coordinates.size,
+            unclippedBounds,
+            isFullyVisibleOrTooBigToFit,
             focusRequester,
             destinationStateHolder,
             actions,
@@ -2922,7 +2948,7 @@ class KeyboardActionHandler(
 
         // Find element to focus and request focus
         val focusCandidates = focusableTargets.values.filter {
-            it.isFullyVisible && it.coordinates.contains(position)
+            it.isFullyVisibleOrTooBigToFit && it.coordinates.contains(position)
         }
         val newFocusable = focusCandidates.firstNotNullOfOrNull { target ->
             target.takeIf {
@@ -4116,3 +4142,6 @@ private fun KeyboardActionMode.impliedFocus() = when (this) {
     is KeyboardActionMode.Command -> this.focused
     else -> null
 }
+
+private fun Rect.containsWidth(other: Rect) = left <= other.left && right >= other.right
+private fun Rect.containsHeight(other: Rect) = top <= other.top && bottom >= other.bottom
