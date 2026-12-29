@@ -171,19 +171,16 @@ internal class RevengeStorageConnection(
 
     override suspend fun writeScope(block: suspend WriteScope<Preferences>.() -> Unit) {
         val file = File(path)
-        val holder = object {
-            var current: Preferences = readFromToml(file)
-            fun set(newData: Preferences) { current = newData }
-        }
+        var newData: Preferences? = null
         val scope = object : WriteScope<Preferences> {
             override suspend fun writeData(value: Preferences) {
-                holder.set(value)
+                newData = value
             }
-            override suspend fun readData(): Preferences = holder.current
+            override suspend fun readData(): Preferences = newData ?: readFromToml(file)
             override fun close() { /* no-op */ }
         }
         block(scope)
-        writeToToml(file, holder.current)
+        newData?.let { writeToToml(file, it) }
     }
 
     override fun close() {
