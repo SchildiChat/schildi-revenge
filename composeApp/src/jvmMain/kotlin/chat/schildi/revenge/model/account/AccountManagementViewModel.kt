@@ -32,6 +32,7 @@ data class AccountManagementData(
     val sessionVerifiedStatus: SessionVerifiedStatus? = null,
     val backupState: BackupState? = null,
     val recoveryState: RecoveryState? = null,
+    val isMuted: Boolean = false,
 ) {
     val needsVerification: Boolean
         get() = sessionVerifiedStatus == SessionVerifiedStatus.NotVerified
@@ -60,7 +61,7 @@ class AccountManagementViewModel(
 
     val oauthState = oAuthRepo.state
 
-    val data = sessions.flatMergeCombinedWith(
+    val accounts = sessions.flatMergeCombinedWith(
         map = { session, _ ->
             val client = sessionCache.getOrRestore(SessionId(session.userId)).getOrNull()
                 ?: return@flatMergeCombinedWith flowOf(AccountManagementData(session))
@@ -77,15 +78,23 @@ class AccountManagementViewModel(
                 )
             }
         },
-        merge = { accounts, comparator ->
+        merge = { accounts, [comparator, mutedAccounts] ->
             accounts
+                .map {
+                    val muted = it.sessionId in mutedAccounts.orEmpty()
+                    if (muted != it.isMuted) {
+                        it.copy(isMuted = muted)
+                    } else {
+                        it
+                    }
+                }
                 .sortedWith(AccountComparator(comparator) {
                     SessionId(it.session.userId)
                 })
                 .toPersistentList()
         },
         onEmpty = { persistentListOf() },
-        other = sessionIdComparator,
+        other = combine(sessionIdComparator, UiState.mutedAccounts) { a, b -> a to b },
     ).stateIn(
         viewModelScope,
         SharingStarted.Eagerly,

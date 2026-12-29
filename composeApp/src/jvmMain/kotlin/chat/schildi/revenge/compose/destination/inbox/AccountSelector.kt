@@ -1,7 +1,14 @@
 package chat.schildi.revenge.compose.destination.inbox
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.PaddingValues
@@ -86,18 +93,26 @@ fun AccountSelectorRow(
     unreadCounts: ImmutableMap<SessionId, SpaceAggregationDataSource.SpaceUnreadCounts>,
     modifier: Modifier = Modifier,
 ) {
-    LazyRow(
-        modifier,
-        horizontalArrangement = Dimens.horizontalArrangement,
-        contentPadding = PaddingValues(horizontal = Dimens.windowPadding),
+    val shouldHideSelectorRow = (ScPrefs.HIDE_ACCOUNT_SELECTOR.value() || accounts.size == 1) &&
+            accounts.all { it.canHideSelector }
+    AnimatedVisibility(
+        visible = !shouldHideSelectorRow,
+        enter = fadeIn(Dimens.tween()) + scaleIn(Dimens.tween()) + expandVertically(Dimens.tween()),
+        exit = fadeOut(Dimens.tween()) + scaleOut(Dimens.tween()) + shrinkVertically(Dimens.tween()),
     ) {
-        items(accounts) { account ->
-            AccountButton(
-                viewModel,
-                account,
-                unreadCounts[account.sessionId],
-                multiAccount = accounts.size > 1,
-            )
+        LazyRow(
+            modifier,
+            horizontalArrangement = Dimens.horizontalArrangement,
+            contentPadding = PaddingValues(horizontal = Dimens.windowPadding),
+        ) {
+            items(accounts) { account ->
+                AccountButton(
+                    viewModel,
+                    account,
+                    unreadCounts[account.sessionId],
+                    multiAccount = accounts.size > 1,
+                )
+            }
         }
     }
 }

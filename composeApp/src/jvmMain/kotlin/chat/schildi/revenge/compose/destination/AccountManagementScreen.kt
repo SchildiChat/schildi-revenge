@@ -24,6 +24,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -59,6 +61,7 @@ import chat.schildi.lib.preferences.ScPrefs
 import chat.schildi.revenge.Destination
 import chat.schildi.revenge.Dimens
 import chat.schildi.revenge.LocalDestinationState
+import chat.schildi.revenge.UiState
 import chat.schildi.revenge.actions.ActionResult
 import chat.schildi.revenge.actions.FocusRole
 import chat.schildi.revenge.actions.InteractionAction
@@ -97,8 +100,10 @@ import shire.res.generated.resources.action_login
 import shire.res.generated.resources.action_login_with_browser
 import shire.res.generated.resources.action_login_with_password
 import shire.res.generated.resources.action_logout
+import shire.res.generated.resources.action_mute
 import shire.res.generated.resources.action_retry
 import shire.res.generated.resources.action_show
+import shire.res.generated.resources.action_unmute
 import shire.res.generated.resources.action_verify
 import shire.res.generated.resources.action_verify_with_another_device
 import shire.res.generated.resources.hint_homeserver
@@ -127,7 +132,7 @@ fun AccountManagementScreen(
         key = viewModelKey(destination),
         factory = viewModelFactory { initializer { AccountManagementViewModel() } }
     )
-    val accounts = viewModel.data.collectAsState().value
+    val accounts = viewModel.accounts.collectAsState().value
     val listState = rememberLazyListState()
     FocusContainer(
         LocalListActionProvider provides rememberListActions(listState),
@@ -192,7 +197,10 @@ private fun SectionHeader(
 }
 
 @Composable
-private fun ExistingLogin(account: AccountManagementData, viewModel: AccountManagementViewModel) {
+private fun ExistingLogin(
+    account: AccountManagementData,
+    viewModel: AccountManagementViewModel,
+) {
     val scope = rememberCoroutineScope()
     FocusContainer(role = FocusRole.CONTAINER_ITEM) {
         Column(
@@ -228,6 +236,18 @@ private fun ExistingLogin(account: AccountManagementData, viewModel: AccountMana
                     )
                 }
                 val keyboardActionHandler = LocalKeyboardActionHandler.current
+
+                val muteFocusId = rememberFocusId()
+                AccountManagementIconButton(
+                    icon = rememberVectorPainter(if (account.isMuted) Icons.Default.NotificationsOff else Icons.Default.Notifications),
+                    contentDescription = stringResource(if (account.isMuted) Res.string.action_unmute else Res.string.action_mute),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    focusId = muteFocusId,
+                ) {
+                    UiState.setAccountMuted(account.sessionId, !account.isMuted)
+                    true
+                }
+
                 val logoutFocusId = rememberFocusId()
                 AccountManagementIconButton(
                     icon = rememberVectorPainter(Icons.AutoMirrored.Default.Logout),

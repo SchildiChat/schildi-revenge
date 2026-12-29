@@ -198,6 +198,8 @@ import shire.res.generated.resources.pref_floating_date_summary
 import shire.res.generated.resources.pref_floating_date_title
 import shire.res.generated.resources.pref_force_open_at_unread_summary
 import shire.res.generated.resources.pref_force_open_at_unread_title
+import shire.res.generated.resources.pref_hide_account_selector_summary
+import shire.res.generated.resources.pref_hide_account_selector_title
 import shire.res.generated.resources.pref_hide_invite_avatars_summary
 import shire.res.generated.resources.pref_hide_invite_avatars_title
 import shire.res.generated.resources.pref_hide_media_always
@@ -437,6 +439,7 @@ object ScPrefs {
     val HIDE_EMPTY_CONVERSATION_DETAILS_PANE = ScBoolPref("HIDE_EMPTY_CONVERSATION_DETAILS_PANE", true, Res.string.pref_hide_empty_conversation_details_pane_title, Res.string.pref_hide_empty_conversation_details_pane_summary)
     val INBOX_CONVERSATION_SPLIT_MIN_WIDTH = ScIntPref("INBOX_CONVERSATION_SPLIT_MIN_WIDTH", 1000, Res.string.pref_inbox_conversation_dual_pane_min_width_title, minValue = 400, maxValue = 2000)
     val CONVERSATION_DETAILS_SPLIT_MIN_WIDTH = ScIntPref("CONVERSATION_DETAILS_SPLIT_MIN_WIDTH", 1000, Res.string.pref_conversation_details_split_min_width_title, minValue = 400, maxValue = 2000)
+    val HIDE_ACCOUNT_SELECTOR = ScBoolPref("HIDE_ACCOUNT_SELECTOR", false, Res.string.pref_hide_account_selector_title, Res.string.pref_hide_account_selector_summary)
 
     // Spaces
     val COMPACT_ROOT_SPACES = ScBoolPref("COMPACT_ROOT_SPACES", false, Res.string.pref_compact_root_spaces_title, Res.string.pref_compact_root_spaces_summary)
@@ -695,6 +698,7 @@ object ScPrefs {
             PUSH_REGISTRATIONS_LIST,
         ), supportedOnPlatform = scPrefPlatformSupport.notifications),
         ScPrefScreen("INBOX", Res.string.pref_category_inbox, Res.string.pref_category_inbox_summary, listOf(
+            HIDE_ACCOUNT_SELECTOR,
             CANONICAL_PARENT_SPACE_AVATAR_FALLBACK,
             ScPrefCategory("INBOX_SORT", Res.string.pref_category_chat_sorting, null, listOf(
                 SORT_BY_UNREAD,

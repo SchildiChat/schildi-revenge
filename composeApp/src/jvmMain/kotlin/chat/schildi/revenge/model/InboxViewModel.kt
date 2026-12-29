@@ -104,6 +104,10 @@ sealed interface InboxAccount {
     val syncState: SyncState
     val roomListState: RoomListService.State
     val sessionVerifiedStatus: SessionVerifiedStatus?
+    val isHealthy: Boolean
+        get() = sessionVerifiedStatus?.isVerified() == true && syncState in listOf(SyncState.Idle, SyncState.Running)
+    val canHideSelector: Boolean
+        get() = isCurrentlyVisible && !isHidden && !isSelected && isHealthy
 }
 
 data class ActiveInboxAccount(

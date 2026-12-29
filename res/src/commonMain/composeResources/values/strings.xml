@@ -148,6 +148,7 @@
     <string name="action_context_account_select">Select</string>
     <string name="action_context_account_hide">Hide</string>
     <string name="action_mute">Mute</string>
+    <string name="action_unmute">Mute</string>
     <string name="action_clear_search">Clear search</string>
     <string name="action_open_inbox">Go to inbox</string>
     <string name="action_close">Close</string>
@@ -603,6 +604,8 @@
     <string name="pref_threaded_unread_counts_summary">Exclude thread replies from room unread counts</string>
     <string name="pref_error_send_on_unverified_device_title">Error sends on unverified device</string>
     <string name="pref_error_send_on_unverified_device_summary">Disallow sending encrypted messages while you have unverified devices, rather than just silently excluding them from shared keys.</string>
+    <string name="pref_hide_account_selector_title">Hide account selector</string>
+    <string name="pref_hide_account_selector_summary">Hide the account selector bar when all accounts are connected without errors and no account filters are active</string>
 
     <string name="pref_message_font_size_title">Message font size</string>
     <string name="pref_message_font_size_summary">Scaled pixel text size for messages (while respecting global render and font scale settings)</string>
