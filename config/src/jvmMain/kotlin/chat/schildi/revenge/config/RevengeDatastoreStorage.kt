@@ -207,8 +207,10 @@ internal class RevengeStorageConnection(
                 val value = when {
                     rawValue.equals("true", ignoreCase = true) -> true
                     rawValue.equals("false", ignoreCase = true) -> false
-                    rawValue.startsWith("\"") && rawValue.endsWith("\"") -> rawValue.substring(1, rawValue.length - 1)
-                    rawValue.startsWith("'''") && rawValue.endsWith("'''") -> rawValue.substring(3, rawValue.length - 3)
+                    rawValue.length >= 2 && rawValue.startsWith("\"") && rawValue.endsWith("\"") ->
+                        unescapeTomlString(rawValue.substring(1, rawValue.length - 1))
+                    rawValue.length >= 6 && rawValue.startsWith("'''") && rawValue.endsWith("'''") ->
+                        rawValue.substring(3, rawValue.length - 3)
                     rawValue.toIntOrNull() != null -> rawValue.toInt()
                     rawValue.toFloatOrNull() != null -> rawValue.toFloat()
                     else -> rawValue.trim('"') // fallback to string
@@ -257,7 +259,26 @@ internal class RevengeStorageConnection(
     }
 
     private fun formatTomlString(s: String): String {
-        val escaped = s.replace("\\", "\\\\").replace("\"", "\\\"")
+        val escaped = s
+            .replace("\\", "\\\\")
+            .replace("\"", "\\\"")
+            .replace("\n", "\\n")
+            .replace("\r", "\\r")
+            .replace("\t", "\\t")
         return "\"$escaped\""
+    }
+
+    // Must revert formatTomlString() in a single pass, else values change with every read-write cycle
+    private fun unescapeTomlString(s: String): String = ESCAPE_SEQUENCE.replace(s) {
+        when (val c = it.groupValues[1]) {
+            "n" -> "\n"
+            "r" -> "\r"
+            "t" -> "\t"
+            else -> c
+        }
+    }
+
+    companion object {
+        private val ESCAPE_SEQUENCE = Regex("""\\([\\"nrt])""")
     }
 }
