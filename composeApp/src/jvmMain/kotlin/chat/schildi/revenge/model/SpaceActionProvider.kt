@@ -13,6 +13,7 @@ import chat.schildi.revenge.config.keybindings.KeyTrigger
 import chat.schildi.revenge.config.keybindings.SpaceCatchAllInviteMode
 import chat.schildi.revenge.config.keybindings.SpaceCatchAllMode
 import chat.schildi.revenge.model.spaces.SpaceOrder
+import chat.schildi.revenge.model.spaces.SpaceOrderUtils
 import chat.schildi.revenge.preferences.RevengePrefs
 import chat.schildi.revenge.util.matrix.updateRoomAccountData
 import chat.schildi.revenge.util.matrix.updateRoomState
@@ -65,6 +66,9 @@ class SpaceActionProvider(
                 Action.Space.CopySortOrder -> context.copyToClipboard(order.order ?: "null")
                 Action.Space.SetSortOrder -> {
                     val newOrder = args.firstOrNull()
+                    if (newOrder != null && newOrder.length > SpaceOrderUtils.MAX_ORDER_LENGTH) {
+                        return@launchActionAsync ActionResult.Malformed("Order must not exceed ${SpaceOrderUtils.MAX_ORDER_LENGTH} characters")
+                    }
                     when (order) {
                         is SpaceOrder.AccountData -> client.updateRoomAccountData(roomId, ROOM_ACCOUNT_DATA_SPACE_ORDER) {
                             JsonObject(it.orEmpty()).withSpaceOrder(newOrder)
@@ -183,6 +187,9 @@ class PseudoSpaceActionProvider(
                     scope = GlobalActionsScope,
                 ) {
                     val newOrder = args.firstOrNull()
+                    if (newOrder != null && newOrder.length > SpaceOrderUtils.MAX_ORDER_LENGTH) {
+                        return@launchActionAsync ActionResult.Malformed("Order must not exceed ${SpaceOrderUtils.MAX_ORDER_LENGTH} characters")
+                    }
                     if (newOrder == null) {
                         RevengePrefs.clearSetting(order.pref)
                     } else {
@@ -195,6 +202,7 @@ class PseudoSpaceActionProvider(
         }
     }
 }
+
 
 internal fun JsonObject.withSpaceOrder(order: String?) = JsonObject(
     toMutableMap().apply {

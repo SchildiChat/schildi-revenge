@@ -50,7 +50,7 @@ object StringOrderUtils {
         for (i in 0 until count) {
             val newOrder = baseToString(b1.add(step.multiply(BigInteger("${i + 1}"))), alphabet)
             orders.add(newOrder)
-            // ensure there was enought precision
+            // ensure there was enough precision
             if (previous >= newOrder) return null
             previous = newOrder
         }

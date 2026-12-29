@@ -38,6 +38,9 @@ object SpaceOrderUtils {
 
     private val log = Logger.withTag("SpaceOrderUtils")
 
+    /** Maximum length for space order fields as per Matrix spec. */
+    const val MAX_ORDER_LENGTH = 50
+
     data class SpaceReOrderCommand<T>(
         val spaceId: T,
         val order: String
@@ -88,7 +91,12 @@ object SpaceOrderUtils {
 
         val beforeOrder = lowerBondOrder ?: defaultMinOrder
 
-        val newOrder = StringOrderUtils.midPoints(beforeOrder, afterOrder, nodesToReNumber.size)
+        val newOrder = if (maxOf(beforeOrder.length, afterOrder.length) > MAX_ORDER_LENGTH) {
+            // Prefer re-numbering everything over growing order too high
+            null
+        } else {
+            StringOrderUtils.midPoints(beforeOrder, afterOrder, nodesToReNumber.size)
+        }
 
         if (newOrder.isNullOrEmpty()) {
             // re order all?
