@@ -156,7 +156,7 @@ fun InboxScreen(
                 val spaceSwipeState = rememberSpaceSwipeState()
                 val spaceSelectionState = spaces.toSelectionState(spaceSelection)
 
-                if (spaces != null) {
+                if (!spaces.isNullOrEmpty()) {
                     AnimatedVisibility(
                         visible = viewModel.showSpaceUi.collectAsState().value,
                         enter = slideInVertically(tween(Anim.DURATION)) { -it } +

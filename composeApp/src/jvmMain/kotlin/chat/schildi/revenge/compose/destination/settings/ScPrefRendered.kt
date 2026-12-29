@@ -52,6 +52,7 @@ import chat.schildi.revenge.compose.focus.keyFocusable
 import chat.schildi.revenge.compose.focus.rememberFocusId
 import chat.schildi.revenge.config.keybindings.Action
 import chat.schildi.revenge.database.revengeDatabase
+import chat.schildi.revenge.preferences.enabledState
 import chat.schildi.theme.scExposures
 import co.touchlab.kermit.Logger
 import io.element.android.libraries.matrix.api.core.SessionId
@@ -149,9 +150,11 @@ fun <T>ScPref<T>.AutoRendered() {
 
 @Composable
 fun ScPrefScreen.Rendered() {
+    val enabled = LocalScPreferencesStore.current.enabledState(this).value
     ScPrefLayout(
         title = stringResource(titleRes),
         secondaryText = summaryRes?.let { stringResource(it) },
+        enabled = enabled,
         clickAction = {
             InteractionAction.Navigate {
                 Destination.SettingsPane(sKey)

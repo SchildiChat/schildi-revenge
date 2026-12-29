@@ -339,7 +339,7 @@
     <string name="hint_unfederated">Unfederated</string>
     <string name="hint_reordering_space">You're reordering space children of "%1$s"</string>
     <string name="hint_reordering_space_as">You're reordering space children of "%1$s" as %2$s</string>
-    <string name="hint_pseudo_space">Built-in pseudo-space</string>
+    <string name="hint_pseudo_space">Built-in space</string>
 
     <string name="reply_failed_to_load">Failed to load replied-to message</string>
 
@@ -606,6 +606,8 @@
     <string name="pref_error_send_on_unverified_device_summary">Disallow sending encrypted messages while you have unverified devices, rather than just silently excluding them from shared keys.</string>
     <string name="pref_hide_account_selector_title">Hide account selector</string>
     <string name="pref_hide_account_selector_summary">Hide the account selector bar when all accounts are connected without errors and no account filters are active</string>
+    <string name="pref_space_navigation_title">Space navigation</string>
+    <string name="pref_space_navigation_summary">Show space bar to allow navigation spaces (both real Matrix spaces and built-in pseudo-spaces)</string>
 
     <string name="pref_message_font_size_title">Message font size</string>
     <string name="pref_message_font_size_summary">Scaled pixel text size for messages (while respecting global render and font scale settings)</string>

@@ -250,19 +250,55 @@ class InboxViewModel(
         allRooms,
     )
 
+    private val enableSpaceNav = scPreferencesStore.settingFlow(ScPrefs.SPACE_NAVIGATION)
+        .stateIn(
+            viewModelScope,
+            SharingStarted.Eagerly,
+            scPreferencesStore.getCachedOrDefaultValue(ScPrefs.SPACE_NAVIGATION)
+        )
+
     val spaces = combine(
         spaceAggregationDataSource.state,
         hiddenAccounts,
         selectedAccounts,
-    ) { spaces, hiddenAccounts, selectedAccounts ->
-        spaces.enrichedSpaces?.filterByAccounts(hiddenAccounts, selectedAccounts)?.toImmutableList()
+        enableSpaceNav,
+    ) { spaces, hiddenAccounts, selectedAccounts, enable ->
+        if (enable) {
+            spaces.enrichedSpaces?.filterByAccounts(hiddenAccounts, selectedAccounts)?.toImmutableList()
+        } else {
+             persistentListOf()
+        }
     }.flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.Lazily, initialSpaces)
+        .stateIn(
+            viewModelScope,
+            SharingStarted.Lazily,
+            if (enableSpaceNav.value) {
+                initialSpaces
+            } else {
+                persistentListOf()
+            }
+        )
 
     private val _spaceSelection = MutableStateFlow<ImmutableList<String>>(
         initialInboxState?.spaceSelection?.toPersistentList() ?: persistentListOf()
     )
-    val spaceSelection = _spaceSelection.asStateFlow()
+    val spaceSelection = combine(
+        _spaceSelection,
+        enableSpaceNav,
+    ) { selection, enabled ->
+        if (enabled) {
+            selection
+        } else {
+            persistentListOf()
+        }
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.Eagerly,
+        if (enableSpaceNav.value)
+            _spaceSelection.value
+        else
+            persistentListOf()
+    )
 
     val selectedSpace = combine(
         mergedSpaces,
@@ -573,11 +609,17 @@ class InboxViewModel(
             }
 
             Action.Inbox.NavigateSpaceRelative -> {
+                if (!enableSpaceNav.value) {
+                    return@run ActionResult.Inapplicable
+                }
                 val diff = args[0].toIntOrNull().orActionValidationError()
                 navigateSpaceRelative(diff)
             }
 
             Action.Inbox.SelectSpaceIfNotHidden -> {
+                if (!enableSpaceNav.value) {
+                    return@run ActionResult.Inapplicable
+                }
                 val spaceSelection = args[0]
                 navigateToSpaceById(spaceSelection) { selection ->
                     spaces.value?.resolveSelection(selection)?.shouldShow(filterByUnread = true) == true
@@ -585,6 +627,9 @@ class InboxViewModel(
             }
 
             Action.Inbox.SelectSpace -> {
+                if (!enableSpaceNav.value) {
+                    return@run ActionResult.Inapplicable
+                }
                 val spaceSelection = args[0]
                 val asIndex = spaceSelection.toIntOrNull()
                 if (asIndex != null) {
@@ -596,6 +641,9 @@ class InboxViewModel(
 
             Action.Inbox.ToggleSpaceExpanded,
             Action.Inbox.SetSpaceExpanded -> {
+                if (!enableSpaceNav.value) {
+                    return@run ActionResult.Inapplicable
+                }
                 val currentSelection = spaceSelection.value
                 val isAlreadyExpanded = currentSelection.lastOrNull() == PSEUDO_SPACE_ID_NO_FILTER
                 val currentSpace = spaces.value?.resolveSelection(currentSelection)

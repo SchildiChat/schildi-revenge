@@ -252,6 +252,8 @@ import shire.res.generated.resources.pref_request_url_previews_on_render_summary
 import shire.res.generated.resources.pref_request_url_previews_on_render_title
 import shire.res.generated.resources.pref_sender_name_colors_power_level
 import shire.res.generated.resources.pref_sender_name_colors_user_id_hash
+import shire.res.generated.resources.pref_space_navigation_summary
+import shire.res.generated.resources.pref_space_navigation_title
 import shire.res.generated.resources.pref_url_previews_title
 import shire.res.generated.resources.pref_view_hidden_events_summary
 import shire.res.generated.resources.pref_view_membership_events_in_public_rooms_summary
@@ -440,6 +442,7 @@ object ScPrefs {
     val INBOX_CONVERSATION_SPLIT_MIN_WIDTH = ScIntPref("INBOX_CONVERSATION_SPLIT_MIN_WIDTH", 1000, Res.string.pref_inbox_conversation_dual_pane_min_width_title, minValue = 400, maxValue = 2000)
     val CONVERSATION_DETAILS_SPLIT_MIN_WIDTH = ScIntPref("CONVERSATION_DETAILS_SPLIT_MIN_WIDTH", 1000, Res.string.pref_conversation_details_split_min_width_title, minValue = 400, maxValue = 2000)
     val HIDE_ACCOUNT_SELECTOR = ScBoolPref("HIDE_ACCOUNT_SELECTOR", false, Res.string.pref_hide_account_selector_title, Res.string.pref_hide_account_selector_summary)
+    val SPACE_NAVIGATION = ScBoolPref("SPACE_NAVIGATION", true, Res.string.pref_space_navigation_title, Res.string.pref_space_navigation_summary)
 
     // Spaces
     val COMPACT_ROOT_SPACES = ScBoolPref("COMPACT_ROOT_SPACES", false, Res.string.pref_compact_root_spaces_title, Res.string.pref_compact_root_spaces_summary)
@@ -699,6 +702,7 @@ object ScPrefs {
         ), supportedOnPlatform = scPrefPlatformSupport.notifications),
         ScPrefScreen("INBOX", Res.string.pref_category_inbox, Res.string.pref_category_inbox_summary, listOf(
             HIDE_ACCOUNT_SELECTOR,
+            SPACE_NAVIGATION,
             CANONICAL_PARENT_SPACE_AVATAR_FALLBACK,
             ScPrefCategory("INBOX_SORT", Res.string.pref_category_chat_sorting, null, listOf(
                 SORT_BY_UNREAD,
@@ -779,7 +783,7 @@ object ScPrefs {
             ScPrefCategory("PSEUDO_SPACE_BEHAVIOR", Res.string.pref_category_general_behaviour, null, listOf(
                 PSEUDO_SPACE_HIDE_EMPTY_UNREAD,
             )),
-        )),
+        ), dependencies = SPACE_NAVIGATION.asDependencies()),
         ScPrefScreen("SPLIT", Res.string.pref_category_split_screen, Res.string.pref_category_split_screen_summary, listOf(
             PREFER_DUAL_PANE_INBOX,
             PREFER_CONVERSATION_DETAILS_SPLIT,
