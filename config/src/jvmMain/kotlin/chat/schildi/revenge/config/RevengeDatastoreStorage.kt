@@ -224,7 +224,7 @@ internal class RevengeStorageConnection(
                 }
             }
             prefs
-        } catch (e: Throwable) {
+        } catch (e: Exception) {
             log.e("Failed to read preferences from ${file.name}, using defaults", e)
             emptyPreferences()
         }

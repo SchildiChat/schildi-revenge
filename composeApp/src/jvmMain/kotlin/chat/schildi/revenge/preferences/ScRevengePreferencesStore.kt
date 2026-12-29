@@ -25,6 +25,7 @@ import chat.schildi.revenge.config.RevengeDatastoreStorage
 import chat.schildi.revenge.config.ScAppDirs
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -32,12 +33,14 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.stateIn
 import shire.res.generated.resources.Res
 import shire.res.generated.resources.command_setting_set_to
 import java.io.File
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.time.Duration.Companion.seconds
 
 const val SETTINGS_MESSAGE_ID = "setSetting"
 
@@ -58,7 +61,13 @@ class DefaultScPreferencesStore() : ScRevengePreferencesStore {
     private val store = DataStoreFactory.create(
         RevengeDatastoreStorage(storeFile.path, scope)
     )
-    private val settingsCache = store.data.stateIn(scope, SharingStarted.Eagerly, null)
+    private val settingsCache = store.data
+        .retryWhen { e, _ ->
+            log.e("Failed to read settings, retrying", e)
+            delay(3.seconds)
+            true
+        }
+        .stateIn(scope, SharingStarted.Eagerly, null)
     private val settings = settingsCache.filterNotNull()
 
     override suspend fun <T>setSetting(scPref: ScPref<T>, value: T) {
