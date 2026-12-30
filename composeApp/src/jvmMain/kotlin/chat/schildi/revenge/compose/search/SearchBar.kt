@@ -23,6 +23,7 @@ import chat.schildi.revenge.compose.components.PlatformBackHandler
 import chat.schildi.revenge.compose.components.TopNavigationIcon
 import chat.schildi.revenge.compose.focus.keyFocusable
 import chat.schildi.theme.scExposures
+import chat.schildi.resources.toStringHolder
 import org.jetbrains.compose.resources.stringResource
 import shire.res.generated.resources.Res
 import shire.res.generated.resources.action_clear_search
@@ -39,6 +40,8 @@ fun SearchBar(
     val handler = LocalKeyboardActionHandler.current
     val isFocused = remember { mutableStateOf(false) }
     val searchValue = handler.globalSearchQuery.collectAsState("").value
+    val searchHint = (searchProvider ?: handler.activeSearchProvider.collectAsState().value)?.searchHint
+        ?: Res.string.hint_search.toStringHolder()
     val focusManager = LocalFocusManager.current
     PlatformBackHandler(enabled = searchValue.isNotEmpty() || isFocused.value) {
         handler.clearSearch()
@@ -51,7 +54,7 @@ fun SearchBar(
         },
         label = {
             Text(
-                stringResource(Res.string.hint_search),
+                searchHint.render(),
                 color = if (showClearButton) Color.Unspecified else MaterialTheme.scExposures.searchHint,
             )
         },

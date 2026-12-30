@@ -9,6 +9,7 @@ sealed interface Action {
         override val args: kotlin.collections.List<ActionArgument> = emptyList()
     ) : Action {
         Search,
+        SearchUsers,
         Command,
         SetSetting(args = listOf(ActionArgumentPrimitive.SettingKey, OptionalSettingValue), aliases = listOf("set")),
         ResetSetting(args = listOf(ActionArgumentPrimitive.SettingKey), aliases = listOf("reset", "unset")),

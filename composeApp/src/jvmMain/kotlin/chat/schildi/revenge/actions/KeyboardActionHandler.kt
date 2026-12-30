@@ -84,6 +84,7 @@ import chat.schildi.revenge.database.revengeDatabase
 import chat.schildi.revenge.model.DraftAttachmentSource
 import chat.schildi.revenge.model.IncomingShare
 import chat.schildi.revenge.model.SharedFile
+import chat.schildi.revenge.model.UserSearchProvider
 import chat.schildi.revenge.model.account.OAuthRepo
 import chat.schildi.revenge.model.verification.RevengeDeviceVerificationProvider
 import chat.schildi.revenge.model.account.RevengeOAUthRepo
@@ -503,6 +504,10 @@ class KeyboardActionHandler(
     val globalSearchQuery = mode.map {
         it.asSearchMode()?.query ?: ""
     }
+
+    val activeSearchProvider = mode.map {
+        it.asSearchMode()?.searchProvider
+    }.stateIn(scope, SharingStarted.Eagerly, null)
 
     @Composable
     fun searchQueryForDestination(searchProvider: SearchProvider) = mode.collectAsState().value.let {
@@ -2098,6 +2103,23 @@ class KeyboardActionHandler(
                             }.orActionInapplicable()
                         }
                     }
+                }
+                Action.Global.SearchUsers -> {
+                    val previousSearch = mode.value.asSearchMode()
+                    val focused = context.focused()
+                    val searchProvider = previousSearch?.searchProvider ?: focused?.actions?.searchProvider
+                    val userSearchProvider = searchProvider as? UserSearchProvider
+                        ?: searchProvider?.userSearchProvider
+                        ?: return ActionResult.Inapplicable
+                    handleSearchUpdate(
+                        previousSearch?.query,
+                        userSearchProvider,
+                        previousSearch?.searchFocusContainer ?: focused?.parent?.uuid,
+                        navigating = false,
+                    ) {
+                        it.searchProvider.onSearchEnter(it.query)
+                        focusByRole(FocusRole.SEARCH_BAR)
+                    }.orActionInapplicable()
                 }
                 Action.Global.Command -> {
                     val currentMode = mode.value

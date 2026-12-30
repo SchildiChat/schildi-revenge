@@ -1,0 +1,113 @@
+package chat.schildi.revenge.model
+
+import chat.schildi.resources.ComposableStringHolder
+import chat.schildi.resources.toStringHolder
+import chat.schildi.revenge.UiState
+import chat.schildi.revenge.compose.search.SearchProvider
+import chat.schildi.revenge.flatMerge
+import co.touchlab.kermit.Logger
+import io.element.android.libraries.matrix.api.core.MatrixPatterns
+import io.element.android.libraries.matrix.api.core.SessionId
+import io.element.android.libraries.matrix.api.core.UserId
+import io.element.android.libraries.matrix.api.user.MatrixUser
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toPersistentList
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.stateIn
+import shire.res.generated.resources.Res
+import shire.res.generated.resources.hint_search_users
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+
+private const val MAX_RESULTS_PER_ACCOUNT = 50L
+
+data class UserSearchResult(
+    val sessionId: SessionId,
+    val user: MatrixUser,
+)
+
+data class UserSearchState(
+    val results: ImmutableList<UserSearchResult>,
+    val searchTerm: String,
+    val isLoading: Boolean,
+)
+
+class UserSearchProvider(
+    sessionIds: Flow<List<SessionId>>,
+    scope: CoroutineScope,
+) : SearchProvider {
+    private val log = Logger.withTag("UserSearch")
+
+    private val searchTerm = MutableStateFlow<String?>(null)
+
+    override val searchHint: ComposableStringHolder = Res.string.hint_search_users.toStringHolder()
+
+    @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
+    val state = searchTerm.debounce {
+        if (it.isNullOrBlank()) Duration.ZERO else 500.milliseconds
+    }.flatMapLatest { searchTerm ->
+        if (searchTerm.isNullOrBlank()) {
+            flowOf(null)
+        } else {
+            sessionIds.distinctUntilChanged().flatMerge(
+                map = { searchUsers(it, searchTerm) },
+                merge = {
+                    UserSearchState(
+                        results = it.flatMap { it.results }
+                            .sortedByDescending { it.user.userId.value == searchTerm.trim() }
+                            .toPersistentList(),
+                        searchTerm = searchTerm,
+                        isLoading = it.any { it.isLoading },
+                    )
+                },
+                onEmpty = { UserSearchState(persistentListOf(), searchTerm, isLoading = false) },
+            )
+        }
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(scope, SharingStarted.Lazily, null)
+
+    private fun searchUsers(sessionId: SessionId, searchTerm: String) = flow {
+        val query = searchTerm.trim()
+        // Not all users are listed in the user directory, so always allow finding users by their full ID
+        val exactUser = query.takeIf(MatrixPatterns::isUserId)?.let {
+            UserSearchResult(sessionId, MatrixUser(UserId(it)))
+        }
+        emit(UserSearchState(listOfNotNull(exactUser).toPersistentList(), searchTerm, isLoading = true))
+        val results = UiState.currentClientFor(sessionId)
+            ?.searchUsers(query, MAX_RESULTS_PER_ACCOUNT)
+            ?.onFailure { log.e("Failed to search users for $sessionId", it) }
+            ?.getOrNull()
+            ?.results
+            .orEmpty()
+            .map { UserSearchResult(sessionId, it) }
+        emit(
+            UserSearchState(
+                results = (results + listOfNotNull(exactUser)).distinctBy { it.user.userId }.toPersistentList(),
+                searchTerm = searchTerm,
+                isLoading = false,
+            )
+        )
+    }
+
+    override fun onSearchType(query: String) {
+        searchTerm.value = query
+    }
+    override fun onSearchEnter(query: String) = onSearchType(query)
+    override fun onSearchCleared() {
+        searchTerm.value = null
+    }
+}
