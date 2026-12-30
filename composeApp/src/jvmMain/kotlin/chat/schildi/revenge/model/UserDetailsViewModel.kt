@@ -4,14 +4,21 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import chat.schildi.revenge.Destination
+import chat.schildi.revenge.GlobalActionsScope
 import chat.schildi.revenge.UiState
+import chat.schildi.revenge.actions.ActionContext
+import chat.schildi.revenge.actions.ActionResult
 import chat.schildi.revenge.actions.UserIdSuggestion
 import chat.schildi.revenge.actions.UserIdSuggestionsProvider
+import chat.schildi.revenge.actions.launchActionAsync
+import chat.schildi.revenge.actions.toActionResult
 import chat.schildi.revenge.util.flowClosable
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.room.JoinedRoom
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -92,6 +99,23 @@ class UserDetailsViewModel(
         listOf(
             UserIdSuggestion(userId, info?.displayName ?: member?.displayName, member?.membership)
         )
+    }
+
+    fun startDm(context: ActionContext): ActionResult {
+        val client = client.value ?: return ActionResult.Failure("Client not ready")
+        return context.launchActionAsync(
+            "startDm",
+            GlobalActionsScope,
+            Dispatchers.IO,
+            "startDm",
+            notifyProcessing = true,
+        ) {
+            client.startDmTracked(userId).onSuccess { dmRoomId ->
+                context.destinationStateHolder?.navigate(
+                    Destination.Conversation(sessionId, dmRoomId, preferOpenAtUnread = false)
+                )
+            }.toActionResult()
+        }
     }
 
     companion object {

@@ -868,6 +868,7 @@
 
     <string name="room_preview_failed">Failed to fetch room preview</string>
     <string name="failed_to_resolve_room">Failed to resolve room</string>
+    <string name="user_profile_failed">Failed to fetch user profile</string>
 
     <plurals name="n_mutual_rooms">
         <item quantity="one">%1$d shared room</item>

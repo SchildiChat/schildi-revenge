@@ -46,10 +46,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import chat.schildi.revenge.Destination
 import chat.schildi.revenge.Dimens
+import chat.schildi.revenge.actions.ActionResult
 import chat.schildi.revenge.actions.FocusRole
 import chat.schildi.revenge.actions.LocalListActionProvider
 import chat.schildi.revenge.actions.LocalUserIdSuggestionsProvider
 import chat.schildi.revenge.actions.actionProvider
+import chat.schildi.revenge.actions.currentActionContext
 import chat.schildi.revenge.actions.plainTextCopyAction
 import chat.schildi.revenge.actions.plainTextCopyActionWithMxcUrl
 import chat.schildi.revenge.actions.plainTextCopyActionWithUserId
@@ -57,6 +59,7 @@ import chat.schildi.revenge.actions.rememberListActions
 import chat.schildi.revenge.compose.components.AvatarImage
 import chat.schildi.revenge.compose.components.EmptyListScreen
 import chat.schildi.revenge.compose.components.WithTooltip
+import chat.schildi.revenge.compose.components.WithTrackedAction
 import chat.schildi.revenge.compose.destination.conversation.userlist.ConversationDetailsTopNavigation
 import chat.schildi.revenge.compose.focus.FocusContainer
 import chat.schildi.revenge.compose.focus.keyFocusable
@@ -65,7 +68,10 @@ import chat.schildi.revenge.LocalDestinationState
 import chat.schildi.revenge.actions.InteractionAction
 import chat.schildi.revenge.actions.LocalKeyboardActionHandler
 import chat.schildi.revenge.compose.components.clickToOpenImageAction
+import chat.schildi.revenge.model.CheckpointLoadState
+import chat.schildi.revenge.model.LoadCheckPoint
 import chat.schildi.revenge.model.MutualRoomsSections
+import chat.schildi.revenge.model.PendingAction
 import chat.schildi.revenge.model.UserDetailsViewModel
 import chat.schildi.revenge.model.conversation.ConversationViewModel
 import chat.schildi.revenge.viewModelKey
@@ -87,6 +93,7 @@ import shire.res.generated.resources.n_mutual_rooms
 import shire.res.generated.resources.n_mutual_rooms_header
 import shire.res.generated.resources.room_type_space
 import shire.res.generated.resources.room_type_tombstoned
+import shire.res.generated.resources.user_profile_failed
 import shire.res.generated.resources.verification_status_not_verified
 import shire.res.generated.resources.verification_status_verified
 import shire.res.generated.resources.verified_off_24px
@@ -124,9 +131,12 @@ fun UserDetailsScreen(
         val mutualRoomsInfo = viewModel.mutualRooms.collectAsState(null).value
         val mutualRoomsPreview = viewModel.mutualRoomsPreview.collectAsState().value
         val expandRoomPreviews = remember { mutableStateOf(false) }
+        val profileFetchFailed = viewModel.loadState.collectAsState().value.any {
+            it.checkpoint is LoadCheckPoint.UserProfile && it.state == CheckpointLoadState.FAILED
+        }
         Column(contentModifier.fillMaxSize()) {
             ConversationDetailsTopNavigation(info?.displayName ?: viewModel.userId.value)
-            if (info == null && roomMemberInfo == null) {
+            if (info == null && roomMemberInfo == null && !profileFetchFailed) {
                 EmptyListScreen(
                     title = Res.string.empty_screen_placeholder_unexpected.toStringHolder(),
                     icon = rememberVectorPainter(Icons.Default.Person),
@@ -272,6 +282,17 @@ fun UserDetailsScreen(
                                 }
                             }
                         }
+                        if (info == null && roomMemberInfo == null) {
+                            item("profile_failed") {
+                                Text(
+                                    stringResource(Res.string.user_profile_failed),
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
                         if (!mutualRoomsPreview?.dms.isNullOrEmpty()) {
                             val uniqueDm = mutualRoomsPreview.dms.singleOrNull()
                             if (uniqueDm == null) {
@@ -289,10 +310,19 @@ fun UserDetailsScreen(
                                 item("dm_button") {
                                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                                         DmButton(
-                                            viewModel.sessionId,
+                                            viewModel,
                                             uniqueDm,
                                         )
                                     }
+                                }
+                            }
+                        } else if (mutualRoomsPreview != null && viewModel.userId != viewModel.sessionId) {
+                            item("dm_button") {
+                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                    DmButton(
+                                        viewModel,
+                                        roomInfo = null,
+                                    )
                                 }
                             }
                         }
@@ -344,42 +374,48 @@ fun DmRoomsHeader(
 
 @Composable
 fun DmButton(
-    sessionId: SessionId,
+    viewModel: UserDetailsViewModel,
     roomInfo: RoomInfo?,
     modifier: Modifier = Modifier,
 ) {
+    val actionContext = currentActionContext()
     val action = if (roomInfo == null) {
-        // TODO
-        InteractionAction.Invoke { true }
+        InteractionAction.Invoke {
+            viewModel.startDm(actionContext) is ActionResult.Actioned
+        }
     } else InteractionAction.OpenWindow(
         preferNewTask = false,
         initialTitle = {
             ConversationViewModel.windowTitle(
                 roomInfo,
-                sessionId = sessionId,
+                sessionId = viewModel.sessionId,
             )
         },
     ) {
         Destination.Conversation(
-            sessionId = sessionId,
+            sessionId = viewModel.sessionId,
             roomId = roomInfo.id,
         )
     }
     val keyHandler = LocalKeyboardActionHandler.current
     val destinationState = LocalDestinationState.current
-    Button(
-        onClick = {
-            keyHandler.executeAction(action, destinationState)
-        },
-        modifier = modifier
-            .keyFocusable(
-                role = FocusRole.LIST_ITEM,
-                actionProvider = actionProvider(primaryAction = action)
-        ),
-    ) {
-        Text(
-            stringResource(if (roomInfo == null) Res.string.action_create_dm else Res.string.action_view_dm)
-        )
+    WithTrackedAction(PendingAction.DmStart(viewModel.sessionId, viewModel.userId)) { enabled ->
+        Button(
+            onClick = {
+                keyHandler.executeAction(action, destinationState)
+            },
+            enabled = enabled,
+            modifier = modifier
+                .keyFocusable(
+                    role = FocusRole.LIST_ITEM,
+                    actionProvider = actionProvider(primaryAction = action.takeIf { enabled }),
+                    addClickListener = false,
+                ),
+        ) {
+            Text(
+                stringResource(if (roomInfo == null) Res.string.action_create_dm else Res.string.action_view_dm)
+            )
+        }
     }
 }
 

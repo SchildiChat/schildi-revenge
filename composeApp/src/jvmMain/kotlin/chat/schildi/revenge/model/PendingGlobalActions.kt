@@ -4,8 +4,12 @@ import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.RoomAlias
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.RoomIdOrAlias
+import io.element.android.libraries.matrix.api.core.SessionId
+import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.core.toRoomIdOrAlias
 import io.element.android.libraries.matrix.api.room.BaseRoom
+import io.element.android.libraries.matrix.api.room.StartDMResult
+import io.element.android.libraries.matrix.api.room.startDM
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -29,6 +33,9 @@ sealed interface PendingAction {
     data class RoomLeave(override val roomId: RoomId) : PendingAction, JoinableRoomAction {
         override val requiresEcho = false
         override fun conflictingActions() = setOf(RoomJoin(roomId))
+    }
+    data class DmStart(val sessionId: SessionId, val userId: UserId) : PendingAction {
+        override val requiresEcho = false
     }
 }
 
@@ -88,6 +95,14 @@ suspend fun MatrixClient.joinRoomByIdOrAliasTracked(
     is RoomIdOrAlias.Alias -> joinRoomByIdOrAlias(roomIdOrAlias, serverNames)
     is RoomIdOrAlias.Id -> PendingGlobalActions.withActionTracked(PendingAction.RoomJoin(roomIdOrAlias.roomId)) {
         joinRoomByIdOrAlias(roomIdOrAlias, serverNames)
+    }
+}
+
+suspend fun MatrixClient.startDmTracked(userId: UserId) = PendingGlobalActions.withActionTracked(PendingAction.DmStart(sessionId, userId)) {
+    when (val result = startDM(userId, createIfDmDoesNotExist = true, isEncryped = true)) {
+        is StartDMResult.Success -> Result.success(result.roomId)
+        is StartDMResult.Failure -> Result.failure(result.throwable)
+        StartDMResult.DmDoesNotExist -> Result.failure(IllegalStateException("DM does not exist"))
     }
 }
 
