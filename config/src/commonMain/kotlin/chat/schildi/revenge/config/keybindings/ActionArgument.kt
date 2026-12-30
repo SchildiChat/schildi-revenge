@@ -162,7 +162,7 @@ internal val RoomIdRelaxed = ActionArgumentAnyOf(ActionArgumentPrimitive.RoomId,
 
 internal val navigationDestinationArgs = listOf(
     ActionArgumentOptional(NavigationDestinationSessionId),
-    ActionArgumentOptional(NavigationDestinationResolvableRoom),
+    ActionArgumentOptional(NavigationDestinationRoomOrUser),
     ActionArgumentOptional(NavigationDestinationEventId),
 )
 

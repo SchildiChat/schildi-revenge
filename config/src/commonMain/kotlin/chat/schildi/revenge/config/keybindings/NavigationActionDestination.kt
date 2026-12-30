@@ -82,6 +82,7 @@ val ALLOWED_DESTINATION_STRINGS = listOf(
     DestinationEnum.RoomThreads.allDestinationNames(),
     DestinationEnum.MessageReactions.allDestinationNames(),
     DestinationEnum.MessageReadReceipts.allDestinationNames(),
+    DestinationEnum.UserDetails.allDestinationNames(),
     DestinationEnum.SpaceDiscovery.allDestinationNames(),
     DestinationEnum.OrderAccounts.allDestinationNames(),
     DestinationEnum.OrderTopLevelSpaces.allDestinationNames(),
@@ -95,8 +96,9 @@ val ALLOWED_DESTINATION_STRINGS = listOf(
     DestinationEnum.SpaceDiscoveryDetailsSplit.allDestinationNames(),
 ).flatten()
 
-fun String.destinationRequiresSessionId() = this in listOf("chat", "conversation", "room", "roomDetails", "members", "threads", "reactions", "chatDetails", "conversationDetails", "accountDevTools", "roomDevTools", "pushHistory", "spaceDiscovery", "spaceDetails", "verificationRequest", "orderSpaceChildren")
+fun String.destinationRequiresSessionId() = this in listOf("chat", "conversation", "room", "roomDetails", "members", "threads", "reactions", "user", "chatDetails", "conversationDetails", "accountDevTools", "roomDevTools", "pushHistory", "spaceDiscovery", "spaceDetails", "verificationRequest", "orderSpaceChildren")
 fun String.destinationRequiresResolvableRoom() = this in listOf("chat", "conversation", "room", "roomDetails", "members", "threads", "reactions", "chatDetails", "conversationDetails", "roomDevTools", "spaceDiscovery", "spaceDetails", "orderSpaceChildren")
+fun String.destinationRequiresUserId() = this in listOf("user")
 fun String.destinationRequiresEventId() = this in listOf("reactions")
 
 data object NavigationDestinationSessionId : ActionArgumentContextBased {
@@ -114,19 +116,19 @@ data object NavigationDestinationSessionId : ActionArgumentContextBased {
     }
 }
 
-data object NavigationDestinationResolvableRoom : ActionArgumentContextBased {
-    override val name: String = "NavigationDestinationResolvableRoom"
+data object NavigationDestinationRoomOrUser : ActionArgumentContextBased {
+    override val name: String = "NavigationDestinationRoomOrUser"
     override val consumesTrailingArgsWithSpace = false
     override fun canHold(primitive: ActionArgumentPrimitive) = primitive == ActionArgumentPrimitive.RoomId ||
             primitive == ActionArgumentPrimitive.ExistingDmUserId ||
+            primitive == ActionArgumentPrimitive.UserId ||
             primitive == ActionArgumentPrimitive.SessionId
     override fun getFor(context: CommandArgContext): ActionArgument {
         val destinations = context.findAll(ActionArgumentPrimitive.NavigatableDestination)
-        val enabled = destinations.any { it.destinationRequiresResolvableRoom() }
-        return if (enabled) {
-            ResolvableRoom
-        } else {
-            ActionArgumentPrimitive.Empty
+        return when {
+            destinations.any { it.destinationRequiresResolvableRoom() } -> ResolvableRoom
+            destinations.any { it.destinationRequiresUserId() } -> ActionArgumentPrimitive.UserId
+            else -> ActionArgumentPrimitive.Empty
         }
     }
 }
