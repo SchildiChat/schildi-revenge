@@ -8,6 +8,7 @@ import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.core.toRoomIdOrAlias
 import io.element.android.libraries.matrix.api.room.BaseRoom
+import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.StartDMResult
 import io.element.android.libraries.matrix.api.room.startDM
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,17 +25,21 @@ sealed interface PendingAction {
     val requiresEcho: Boolean
     fun conflictingActions(): Set<PendingAction> = emptySet()
     sealed interface JoinableRoomAction {
+        val sessionId: SessionId
         val roomId: RoomId
     }
-    data class RoomJoin(override val roomId: RoomId) : PendingAction, JoinableRoomAction {
+    data class RoomJoin(override val sessionId: SessionId, override val roomId: RoomId) : PendingAction, JoinableRoomAction {
         override val requiresEcho = true
-        override fun conflictingActions() = setOf(RoomLeave(roomId))
+        override fun conflictingActions() = setOf(RoomLeave(sessionId, roomId))
     }
-    data class RoomLeave(override val roomId: RoomId) : PendingAction, JoinableRoomAction {
+    data class RoomLeave(override val sessionId: SessionId, override val roomId: RoomId) : PendingAction, JoinableRoomAction {
         override val requiresEcho = false
-        override fun conflictingActions() = setOf(RoomJoin(roomId))
+        override fun conflictingActions() = setOf(RoomJoin(sessionId, roomId))
     }
     data class DmStart(val sessionId: SessionId, val userId: UserId) : PendingAction {
+        override val requiresEcho = false
+    }
+    data class UserInvite(val sessionId: SessionId, val roomId: RoomId, val userId: UserId) : PendingAction {
         override val requiresEcho = false
     }
 }
@@ -75,7 +80,7 @@ object PendingGlobalActions {
     }
 }
 
-suspend fun MatrixClient.joinRoomTracked(roomId: RoomId) = PendingGlobalActions.withActionTracked(PendingAction.RoomJoin(roomId)) {
+suspend fun MatrixClient.joinRoomTracked(roomId: RoomId) = PendingGlobalActions.withActionTracked(PendingAction.RoomJoin(sessionId, roomId)) {
     joinRoom(roomId)
 }
 
@@ -83,7 +88,7 @@ suspend fun MatrixClient.joinRoomByIdAndAliasTracked(
     roomId: RoomId,
     roomIdOrAlias: RoomIdOrAlias,
     serverNames: List<String>,
-) = PendingGlobalActions.withActionTracked(PendingAction.RoomJoin(roomId)) {
+) = PendingGlobalActions.withActionTracked(PendingAction.RoomJoin(sessionId, roomId)) {
     joinRoomByIdOrAlias(roomIdOrAlias, serverNames)
 }
 
@@ -93,7 +98,7 @@ suspend fun MatrixClient.joinRoomByIdOrAliasTracked(
 ) = when (roomIdOrAlias) {
     // Alias tracking not supported without roomId
     is RoomIdOrAlias.Alias -> joinRoomByIdOrAlias(roomIdOrAlias, serverNames)
-    is RoomIdOrAlias.Id -> PendingGlobalActions.withActionTracked(PendingAction.RoomJoin(roomIdOrAlias.roomId)) {
+    is RoomIdOrAlias.Id -> PendingGlobalActions.withActionTracked(PendingAction.RoomJoin(sessionId, roomIdOrAlias.roomId)) {
         joinRoomByIdOrAlias(roomIdOrAlias, serverNames)
     }
 }
@@ -106,10 +111,14 @@ suspend fun MatrixClient.startDmTracked(userId: UserId) = PendingGlobalActions.w
     }
 }
 
-suspend fun BaseRoom.joinTracked() = PendingGlobalActions.withActionTracked(PendingAction.RoomJoin(roomId)) {
+suspend fun BaseRoom.joinTracked() = PendingGlobalActions.withActionTracked(PendingAction.RoomJoin(sessionId, roomId)) {
     join()
 }
 
-suspend fun BaseRoom.leaveTracked() = PendingGlobalActions.withActionTracked(PendingAction.RoomLeave(roomId)) {
+suspend fun BaseRoom.leaveTracked() = PendingGlobalActions.withActionTracked(PendingAction.RoomLeave(sessionId, roomId)) {
     leave()
+}
+
+suspend fun JoinedRoom.inviteUserTracked(userId: UserId) = PendingGlobalActions.withActionTracked(PendingAction.UserInvite(sessionId, roomId, userId)) {
+    inviteUserById(userId)
 }

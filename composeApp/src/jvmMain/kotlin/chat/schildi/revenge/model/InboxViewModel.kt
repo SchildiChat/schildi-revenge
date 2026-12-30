@@ -46,6 +46,7 @@ import co.touchlab.kermit.Logger
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
+import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.room.RoomNotificationSettings
 import io.element.android.libraries.matrix.api.roomlist.RoomListService
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
@@ -902,6 +903,11 @@ class InboxViewModel(
             peekRoom = null,
         )
     }
+
+    fun getKeyboardActionProviderForUser(
+        sessionId: SessionId,
+        userId: UserId,
+    ): KeyboardActionProvider<Action.User> = UserActionProvider(sessionId, userId, roomId = null, membership = null)
 
     fun getKeyboardActionProviderForSpace(
         space: SpaceListDataSource.SpaceHierarchyItem,

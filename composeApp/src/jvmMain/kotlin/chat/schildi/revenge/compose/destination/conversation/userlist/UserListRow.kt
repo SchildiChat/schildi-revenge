@@ -21,38 +21,50 @@ import chat.schildi.revenge.actions.actionProvider
 import chat.schildi.revenge.actions.hierarchicalKeyboardActionProvider
 import chat.schildi.revenge.actions.plainTextCopyActionWithUserId
 import chat.schildi.revenge.compose.components.AvatarImage
+import chat.schildi.revenge.compose.components.ContextMenuEntry
 import chat.schildi.revenge.compose.components.SelectionContainerUnlessTouch
+import chat.schildi.revenge.compose.components.WithContextMenu
 import chat.schildi.revenge.compose.focus.keyFocusable
+import chat.schildi.revenge.compose.focus.rememberFocusId
 import chat.schildi.revenge.model.userlist.AbstractUserListViewModel
 import chat.schildi.revenge.model.userlist.UserListItem
 import io.element.android.libraries.matrix.api.media.MediaSource
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import kotlin.uuid.Uuid
 
 @Composable
-fun <T : UserListItem>UserListRow(
-    item: T,
-    viewModel: AbstractUserListViewModel<T>,
+fun UserListRow(
+    item: UserListItem,
+    viewModel: AbstractUserListViewModel<*>,
     modifier: Modifier = Modifier,
-    actionProvider: ActionProvider = actionProvider(
-        keyActions = viewModel.getItemActionHandler(item.userId).hierarchicalKeyboardActionProvider(),
-        copyActions = plainTextCopyActionWithUserId(item.userId) { item.displayName },
-        primaryAction = InteractionAction.OpenWindow(preferNewTask = false) {
-            Destination.UserDetails(
-                sessionId = viewModel.sessionId,
-                userId = item.userId,
-                roomId = viewModel.roomId,
-            )
-        }
-    ),
+    contextMenu: ImmutableList<ContextMenuEntry> = persistentListOf(),
     leadingContent: @Composable () -> Unit = {},
     trailingContent: @Composable () -> Unit = {},
 ) {
-    UserListRow(
-        item = item,
-        actionProvider = actionProvider,
-        modifier = modifier,
-        leadingContent = leadingContent,
-        trailingContent = trailingContent,
-    )
+    val focusId = rememberFocusId()
+    WithContextMenu(focusId, contextMenu) { openContextMenu ->
+        UserListRow(
+            item = item,
+            actionProvider = actionProvider(
+                keyActions = viewModel.getItemActionHandler(item.userId, item.membership).hierarchicalKeyboardActionProvider(),
+                copyActions = plainTextCopyActionWithUserId(item.userId) { item.displayName },
+                primaryAction = openContextMenu.takeIf { contextMenu.size > 1 }
+                    ?: InteractionAction.OpenWindow(preferNewTask = false) {
+                        Destination.UserDetails(
+                            sessionId = viewModel.sessionId,
+                            userId = item.userId,
+                            roomId = viewModel.roomId,
+                        )
+                    },
+                secondaryAction = openContextMenu,
+            ),
+            modifier = modifier,
+            focusId = focusId,
+            leadingContent = leadingContent,
+            trailingContent = trailingContent,
+        )
+    }
 }
 
 @Composable
@@ -60,6 +72,7 @@ fun UserListRow(
     item: UserListItem,
     actionProvider: ActionProvider,
     modifier: Modifier = Modifier,
+    focusId: Uuid = rememberFocusId(),
     leadingContent: @Composable () -> Unit = {},
     avatarBadge: @Composable BoxScope.() -> Unit = {},
     supportingContent: @Composable () -> Unit = {},
@@ -69,6 +82,7 @@ fun UserListRow(
         modifier
             .keyFocusable(
                 FocusRole.LIST_ITEM,
+                focusId,
                 actionProvider = actionProvider,
             )
             .padding(horizontal = Dimens.windowPadding, vertical = Dimens.listPadding),

@@ -51,11 +51,17 @@ data class UserSearchResult(
     override val membership: RoomMembershipState? = null
 }
 
-data class UserSearchState(
-    val results: ImmutableList<UserSearchResult>,
+data class UserSearchState<T : UserListItem>(
+    val results: ImmutableList<T>,
     val searchTerm: String,
     val isLoading: Boolean,
-)
+) {
+    fun <R : UserListItem> map(transform: (T) -> R) = UserSearchState(
+        results = results.map(transform).toPersistentList(),
+        searchTerm = searchTerm,
+        isLoading = isLoading,
+    )
+}
 
 private data class AccountSearchState(
     val results: List<UserSearchResult>,
@@ -79,7 +85,7 @@ class UserSearchProvider(
         if (searchTerm.isNullOrBlank()) {
             flowOf(null)
         } else {
-            channelFlow<UserSearchState?> {
+            channelFlow<UserSearchState<UserSearchResult>?> {
                 val accountSearches = mutableMapOf<SessionId, Flow<AccountSearchState>>()
                 sessionIds.distinctUntilChanged().flatMerge(
                     map = { sessionId ->
@@ -96,7 +102,7 @@ class UserSearchProvider(
                             isLoading = accountStates.any { it.completedAt == null },
                         )
                     },
-                    onEmpty = { UserSearchState(persistentListOf(), searchTerm, isLoading = false) },
+                    onEmpty = { UserSearchState(persistentListOf<UserSearchResult>(), searchTerm, isLoading = false) },
                 ).collect(::send)
             }
         }

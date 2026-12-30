@@ -335,7 +335,7 @@ fun BoxWithConstraintsScope.RoomPreviewScreen(
                         }
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                             WithTrackedAction(
-                                PendingAction.RoomJoin(viewModel.roomId)
+                                PendingAction.RoomJoin(viewModel.sessionId, viewModel.roomId)
                             ) { enabled ->
                                 Button(
                                     modifier = Modifier.keyFocusable(
@@ -365,7 +365,7 @@ fun BoxWithConstraintsScope.RoomPreviewScreen(
                                 ) is ActionResult.Actioned
                             }
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                WithTrackedAction(PendingAction.RoomLeave(viewModel.roomId)) { enabled ->
+                                WithTrackedAction(PendingAction.RoomLeave(viewModel.sessionId, viewModel.roomId)) { enabled ->
                                     Button(
                                         modifier = Modifier.keyFocusable(
                                             role = FocusRole.LIST_ITEM,

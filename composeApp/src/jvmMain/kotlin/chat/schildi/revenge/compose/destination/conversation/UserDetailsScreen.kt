@@ -409,6 +409,7 @@ fun DmButton(
                 .keyFocusable(
                     role = FocusRole.LIST_ITEM,
                     actionProvider = actionProvider(primaryAction = action.takeIf { enabled }),
+                    addMouseFocusable = false,
                     addClickListener = false,
                 ),
         ) {

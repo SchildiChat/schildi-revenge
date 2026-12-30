@@ -40,6 +40,7 @@ import com.beeper.android.messageformat.MatrixFormatInteractionState
 import com.beeper.android.messageformat.rememberMatrixFormatInteractionState
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.room.RoomMember
+import io.element.android.libraries.matrix.api.room.RoomMembershipState
 import io.element.android.libraries.matrix.api.timeline.item.EventThreadInfo
 import io.element.android.libraries.matrix.api.timeline.item.event.EventContent
 import io.element.android.libraries.matrix.api.timeline.item.event.EventOrTransactionId
@@ -104,6 +105,7 @@ fun EventRow(
                             event,
                             messageMetadata,
                             formatInteractionState,
+                            roomMembersById[event.sender]?.membership,
                         ),
                         primaryAction = eventClickAction(focusId, viewModel, currentActionContext(), event),
                         secondaryAction = openContextMenu,
@@ -165,9 +167,10 @@ private fun eventRowKeyboardActionProvider(
     event: EventTimelineItem,
     messageMetadata: MessageMetadata?,
     formatInteractionState: MatrixFormatInteractionState?,
+    senderMembership: RoomMembershipState?,
 ): HierarchicalKeyboardActionProvider {
-    val ownHandler = remember(viewModel, event) {
-        viewModel.getKeyboardActionProviderForEvent(event, messageMetadata, formatInteractionState)
+    val ownHandler = remember(viewModel, event, senderMembership) {
+        viewModel.getKeyboardActionProviderForEvent(event, messageMetadata, formatInteractionState, senderMembership)
     }
     return ownHandler.hierarchicalKeyboardActionProvider()
 }

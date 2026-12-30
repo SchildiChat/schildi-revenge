@@ -14,6 +14,7 @@ import chat.schildi.revenge.actions.orActionValidationError
 import chat.schildi.revenge.actions.parseRoomStateSnapshot
 import chat.schildi.revenge.actions.runWithMessage
 import chat.schildi.revenge.actions.toActionResult
+import chat.schildi.resources.ComposableStringHolder
 import chat.schildi.resources.StringResourceHolder
 import chat.schildi.resources.toStringHolder
 import chat.schildi.revenge.UiState
@@ -38,6 +39,7 @@ import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.RoomMember
 import io.element.android.libraries.matrix.api.room.RoomNotificationMode
 import io.element.android.libraries.matrix.api.room.powerlevels.UserRoleChange
+import io.element.android.libraries.matrix.api.room.roomMembers
 import io.element.android.libraries.matrix.api.timeline.ReceiptType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.json.Json
@@ -48,6 +50,10 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import org.matrix.rustcomponents.sdk.matrixRoomAliasPermalink
 import shire.res.generated.resources.Res
+import shire.res.generated.resources.action_ban
+import shire.res.generated.resources.action_ban_user_prompt
+import shire.res.generated.resources.action_kick
+import shire.res.generated.resources.action_kick_user_prompt
 import shire.res.generated.resources.action_leave
 import shire.res.generated.resources.action_leave_room_prompt
 import shire.res.generated.resources.action_leave_unnamed_room_prompt
@@ -56,6 +62,8 @@ import shire.res.generated.resources.action_reject_room_invite_prompt
 import shire.res.generated.resources.action_report
 import shire.res.generated.resources.action_report_event_prompt
 import shire.res.generated.resources.action_report_room_prompt
+import shire.res.generated.resources.action_unban
+import shire.res.generated.resources.action_unban_user_prompt
 import shire.res.generated.resources.command_copy_name_full_account_data
 import shire.res.generated.resources.command_copy_name_full_room_state
 import shire.res.generated.resources.toast_added_to_space
@@ -203,7 +211,10 @@ class RoomActionProvider(
             Action.Room.Leave -> {
                 val info = room.info()
                 val isInvite = info.currentUserMembership == CurrentUserMembership.INVITED
-                context.withCriticalActionConfirmationSuspend(
+                context.withRoomActionConfirmation(
+                    actionName = action.name,
+                    room = room,
+                    isPeekedRoom = isPeekedRoom,
                     prompt = if (isInvite) {
                         StringResourceHolder(Res.string.action_reject_room_invite_prompt)
                     } else {
@@ -216,42 +227,62 @@ class RoomActionProvider(
                     } else {
                         Res.string.action_leave.toStringHolder()
                     },
-                    scope = GlobalActionsScope,
-                    coroutineContext = Dispatchers.IO,
-                    actionName = action.name,
                 ) {
-                    if (isPeekedRoom) {
-                        room.leaveTracked().toActionResult()
-                    } else {
-                        // Needs a fresh room, old one already used up
-                        val room = peekClient()?.getRoom(roomId)
-                        room?.use {
-                            it.leaveTracked().toActionResult()
-                        } ?: ActionResult.Failure("Room disappeared")
-                    }
+                    it.leaveTracked().toActionResult()
                 }
             }
             Action.Room.KickUser -> {
                 val joinedRoom = (room as? JoinedRoom) ?: return ActionResult.Inapplicable
                 val userId = UserId(args.firstOrNull().orActionValidationError())
-                val reason = args.drop(1).joinToString().takeIf(String::isNotBlank)
-                joinedRoom.kickUser(userId, reason).toActionResult()
+                val reason = args.getOrNull(1)
+                context.withRoomActionConfirmation(
+                    actionName = action.name,
+                    room = joinedRoom,
+                    isPeekedRoom = isPeekedRoom,
+                    prompt = Res.string.action_kick_user_prompt.toStringHolder(
+                        joinedRoom.peekDisambiguatedDisplayName(userId).toStringHolder()
+                    ),
+                    confirmText = Res.string.action_kick.toStringHolder(),
+                ) {
+                    it.kickUser(userId, reason).toActionResult()
+                }
             }
             Action.Room.InviteUser -> {
                 val joinedRoom = (room as? JoinedRoom) ?: return ActionResult.Inapplicable
                 val userId = UserId(args.firstOrNull().orActionValidationError())
-                joinedRoom.inviteUserById(userId).toActionResult()
+                joinedRoom.inviteUserTracked(userId).toActionResult()
             }
             Action.Room.BanUser -> {
                 val joinedRoom = (room as? JoinedRoom) ?: return ActionResult.Inapplicable
                 val userId = UserId(args.firstOrNull().orActionValidationError())
-                joinedRoom.banUser(userId).toActionResult()
+                val reason = args.getOrNull(1)
+                context.withRoomActionConfirmation(
+                    actionName = action.name,
+                    room = joinedRoom,
+                    isPeekedRoom = isPeekedRoom,
+                    prompt = Res.string.action_ban_user_prompt.toStringHolder(
+                        joinedRoom.peekDisambiguatedDisplayName(userId).toStringHolder()
+                    ),
+                    confirmText = Res.string.action_ban.toStringHolder(),
+                ) {
+                    it.banUser(userId, reason).toActionResult()
+                }
             }
             Action.Room.UnbanUser -> {
                 val joinedRoom = (room as? JoinedRoom) ?: return ActionResult.Inapplicable
                 val userId = UserId(args.firstOrNull().orActionValidationError())
-                val reason = args.drop(1).joinToString().takeIf(String::isNotBlank)
-                joinedRoom.unbanUser(userId, reason).toActionResult()
+                val reason = args.getOrNull(1)
+                context.withRoomActionConfirmation(
+                    actionName = action.name,
+                    room = joinedRoom,
+                    isPeekedRoom = isPeekedRoom,
+                    prompt = Res.string.action_unban_user_prompt.toStringHolder(
+                        joinedRoom.peekDisambiguatedDisplayName(userId).toStringHolder()
+                    ),
+                    confirmText = Res.string.action_unban.toStringHolder(),
+                ) {
+                    it.unbanUser(userId, reason).toActionResult()
+                }
             }
             Action.Room.CopyRoomId -> {
                 context.copyToClipboard(room.roomId.value)
@@ -430,17 +461,54 @@ class RoomActionProvider(
             }
             Action.Room.ReportRoom -> {
                 val reason = args.firstOrNull()
-                context.withCriticalActionConfirmationSuspend(
+                context.withRoomActionConfirmation(
+                    actionName = "reportRoom/$roomId",
+                    room = room,
+                    isPeekedRoom = isPeekedRoom,
                     prompt = Res.string.action_report_room_prompt.toStringHolder(
                         (room.info().name ?: roomId.value).toStringHolder()
                     ),
                     confirmText = Res.string.action_report.toStringHolder(),
-                    scope = GlobalActionsScope,
-                    coroutineContext = Dispatchers.IO,
-                    actionName = "reportRoom/$roomId",
                 ) {
-                    room.reportRoom(reason).toActionResult(notifySuccess = true)
+                    it.reportRoom(reason).toActionResult(notifySuccess = true)
                 }
+            }
+        }
+    }
+
+    private fun BaseRoom.peekDisambiguatedDisplayName(userId: UserId): String {
+        val member = membersStateFlow.value.roomMembers()?.find { it.userId == userId }
+        return member?.disambiguatedDisplayName ?: userId.value
+    }
+
+    private suspend inline fun <reified T : BaseRoom> ActionContext.withRoomActionConfirmation(
+        actionName: String,
+        room: T,
+        isPeekedRoom: Boolean,
+        prompt: ComposableStringHolder,
+        confirmText: ComposableStringHolder,
+        crossinline block: suspend (T) -> ActionResult,
+    ): ActionResult {
+        return withCriticalActionConfirmationSuspend(
+            prompt = prompt,
+            confirmText = confirmText,
+            scope = GlobalActionsScope,
+            coroutineContext = Dispatchers.IO,
+            actionName = actionName,
+        ) {
+            if (isPeekedRoom) {
+                block(room)
+            } else {
+                // Needs a fresh room, old one already used up
+                val client = peekClient()
+                val freshRoom = if (T::class == JoinedRoom::class) {
+                    client?.getJoinedRoom(roomId)
+                } else {
+                    client?.getRoom(roomId)
+                }
+                freshRoom?.use {
+                    block(it as T)
+                } ?: ActionResult.Failure("Room disappeared")
             }
         }
     }

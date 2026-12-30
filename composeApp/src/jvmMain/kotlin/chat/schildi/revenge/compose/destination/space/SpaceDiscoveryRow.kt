@@ -157,7 +157,7 @@ fun SpaceDiscoveryRow(
                 }
                 return result is ActionResult.Actioned
             }
-            WithTrackedAction(PendingAction.RoomJoin(room.roomId)) { enabled ->
+            WithTrackedAction(PendingAction.RoomJoin(viewModel.sessionId, room.roomId)) { enabled ->
                 Button(
                     modifier = Modifier
                         .padding(start = Dimens.horizontalItemPadding)

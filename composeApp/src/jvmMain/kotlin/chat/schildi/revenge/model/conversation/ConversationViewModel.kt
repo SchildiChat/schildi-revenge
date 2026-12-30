@@ -1835,9 +1835,9 @@ class ConversationViewModel(
             info.currentUserMembership == CurrentUserMembership.JOINED
         }.distinctUntilChanged().onEach { joined ->
             if (joined) {
-                PendingGlobalActions.onActionEcho(PendingAction.RoomJoin(roomId))
+                PendingGlobalActions.onActionEcho(PendingAction.RoomJoin(sessionId, roomId))
             } else {
-                PendingGlobalActions.onActionEcho(PendingAction.RoomLeave(roomId))
+                PendingGlobalActions.onActionEcho(PendingAction.RoomLeave(sessionId, roomId))
             }
             if (isFirstMembership) {
                 isFirstMembership = false
@@ -1847,7 +1847,7 @@ class ConversationViewModel(
         }.launchIn(viewModelScope)
         // Also, in case we don't have any roomInfo to observe, invalidate once we finished join
         combine(
-            PendingGlobalActions.follow(PendingAction.RoomJoin(roomId)),
+            PendingGlobalActions.follow(PendingAction.RoomJoin(sessionId, roomId)),
             roomInfo,
         ) { state, info ->
             if (state == PendingActionState.AwaitingServerEcho && info == null) {
@@ -2584,10 +2584,11 @@ class ConversationViewModel(
         event: EventTimelineItem,
         messageMetadata: MessageMetadata?,
         formatInteractionState: MatrixFormatInteractionState?,
+        senderMembership: RoomMembershipState?,
     ) = FlatMergedKeyboardActionProvider(
         listOf(
             getEventKeyboardActionProviderForEvent(event, messageMetadata, formatInteractionState),
-            UserActionProvider(sessionId, event.sender, roomId)
+            UserActionProvider(sessionId, event.sender, roomId, senderMembership)
         )
     )
 

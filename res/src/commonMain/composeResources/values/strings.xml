@@ -102,6 +102,7 @@
     <string name="action_reject_room_invite_prompt">Reject room invite?</string>
     <string name="action_kick_user_prompt">Kick %1$s?</string>
     <string name="action_ban_user_prompt">Ban %1$s?</string>
+    <string name="action_unban_user_prompt">Unban %1$s?</string>
     <string name="action_logout_session_prompt">Logout %1$s?</string>
     <string name="action_send_bug_report_prompt">Send bug report?</string>
     <string name="action_pick_image">Pick image</string>
@@ -196,6 +197,11 @@
     <string name="action_create">Create</string>
     <string name="action_find_users">Find users</string>
     <string name="action_create_group_chat">Create new group chat</string>
+    <string name="action_invite_users">Invite users</string>
+    <string name="action_invite">Invite</string>
+    <string name="action_kick">Kick</string>
+    <string name="action_ban">Ban</string>
+    <string name="action_unban">Unban</string>
     <string name="action_none">None</string>
     <string name="action_close_unread">Close unread</string>
     <string name="action_space_discovery">Discover space</string>

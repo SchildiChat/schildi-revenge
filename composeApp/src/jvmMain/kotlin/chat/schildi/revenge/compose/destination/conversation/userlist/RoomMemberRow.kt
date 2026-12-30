@@ -6,7 +6,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import chat.schildi.revenge.model.userlist.RoomMemberItem
+import chat.schildi.revenge.model.userlist.RoomMemberListPermissions
 import chat.schildi.revenge.model.userlist.RoomMemberListViewModel
+import chat.schildi.revenge.model.userlist.UserListItem
 import chat.schildi.revenge.plaintext.RoomMembershipFormat
 import chat.schildi.revenge.plaintext.UserRoleFormat
 import io.element.android.libraries.matrix.api.room.RoomMember.Role
@@ -14,29 +16,38 @@ import io.element.android.libraries.matrix.api.room.RoomMembershipState
 
 @Composable
 fun RoomMemberRow(
-    roomMember: RoomMemberItem,
+    item: UserListItem,
     viewModel: RoomMemberListViewModel,
+    permissions: RoomMemberListPermissions?,
     modifier: Modifier = Modifier,
+    showJoined: Boolean = false,
 ) {
+    val roomMember = (item as? RoomMemberItem)?.value
+    val membership = item.membership
     UserListRow(
-        item = roomMember,
+        item = item,
         viewModel = viewModel,
         modifier = modifier,
+        contextMenu = item.contextMenu(
+            viewModel.sessionId,
+            viewModel.roomId,
+            permissions,
+        ),
     ) {
         Column {
-            if (roomMember.value.role != Role.User) {
+            if (roomMember != null && roomMember.role != Role.User) {
                 Text(
                     text = UserRoleFormat.formatUserRoleWithPowerLevel(
-                        roomMember.value.role,
-                        roomMember.value.powerLevel.takeIf { it != Long.MAX_VALUE },
+                        roomMember.role,
+                        roomMember.powerLevel.takeIf { it != Long.MAX_VALUE },
                     ).render(),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (roomMember.value.membership != RoomMembershipState.JOIN) {
+            if (membership != null && (showJoined || membership != RoomMembershipState.JOIN)) {
                 Text(
-                    text = RoomMembershipFormat.formatRoomMembership(roomMember.value.membership).render(),
+                    text = RoomMembershipFormat.formatRoomMembership(membership).render(),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

@@ -65,8 +65,8 @@ abstract class AbstractUserListViewModel<T: UserListItem>: ViewModel(), SearchPr
         }
     }.flowOn(Dispatchers.Default)
 
-    open fun getItemActionHandler(userId: UserId): KeyboardActionProvider<*> =
-        UserActionProvider(sessionId, userId, roomId)
+    open fun getItemActionHandler(userId: UserId, membership: RoomMembershipState?): KeyboardActionProvider<*> =
+        UserActionProvider(sessionId, userId, roomId, membership)
 
     open fun searchMatches(item: T, lowercaseSearchTerm: String): Boolean {
         return item.displayName?.lowercase()?.contains(lowercaseSearchTerm) == true ||

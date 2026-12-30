@@ -10,6 +10,7 @@ import chat.schildi.revenge.config.keybindings.KeyTrigger
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.core.UserId
+import io.element.android.libraries.matrix.api.room.RoomMembershipState
 import org.matrix.rustcomponents.sdk.matrixToUserPermalink
 import org.matrix.rustcomponents.sdk.matrixUserPermalink
 
@@ -17,6 +18,7 @@ class UserActionProvider(
     val sessionId: SessionId,
     val userId: UserId,
     val roomId: RoomId?,
+    val membership: RoomMembershipState?,
 ) : KeyboardActionProvider<Action.User> {
     override fun getPossibleActions() = Action.User.entries.toSet()
     override fun ensureActionType(action: Action) = action as? Action.User
@@ -50,6 +52,11 @@ class UserActionProvider(
         ActionArgumentPrimitive.SessionId to sessionId.value,
         ActionArgumentPrimitive.UserId to userId.value,
         roomId?.value?.let { ActionArgumentPrimitive.RoomId to it },
-        roomId?.value?.let { ActionArgumentPrimitive.UserIdInRoom to userId.value },
+        (ActionArgumentPrimitive.UserIdInRoom to userId.value).takeIf {
+            roomId != null && membership !in listOf(null, RoomMembershipState.LEAVE, RoomMembershipState.BAN)
+        },
+        (ActionArgumentPrimitive.UserIdNotInRoom to userId.value).takeIf {
+            roomId != null && membership != RoomMembershipState.JOIN
+        },
     )
 }

@@ -425,7 +425,7 @@ private fun RowScope.ScLastMessageAndIndicatorRow(
                 }
                 return result is ActionResult.Actioned
             }
-            WithTrackedAction(PendingAction.RoomJoin(room.roomId)) { enabled ->
+            WithTrackedAction(PendingAction.RoomJoin(scopedRoom.sessionId, room.roomId)) { enabled ->
                 Button(
                     modifier = Modifier.keyFocusable(
                         actionProvider = actionProvider(

@@ -230,7 +230,7 @@ fun InboxScreen(
                                 )
                             }
                             InboxUserSearchResults(
-                                userSearchProvider = viewModel.userSearchProvider,
+                                viewModel = viewModel,
                                 searchQuery = userSearchQuery,
                                 listState = userSearchListState,
                                 needsAccountDisambiguation = needsAccountDisambiguation,
