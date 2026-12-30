@@ -409,6 +409,13 @@ class InboxViewModel(
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Lazily, null)
 
+    override val userSearchProvider = UserSearchProvider(
+        sessionIds = accountsSorted.map { accounts ->
+            accounts?.filter { it.isCurrentlyVisible }?.map { it.sessionId }.orEmpty()
+        },
+        scope = viewModelScope,
+    )
+
     val accountUnreadCounts = spaceAggregationDataSource.state.map {
         it.enrichedSpaces?.mapNotNull {
             it as? SpaceListDataSource.SessionIdPseudoSpaceItem

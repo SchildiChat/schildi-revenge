@@ -32,12 +32,13 @@ interface DestinationStateHolder {
      */
     fun replaceWith(destinationState: DestinationState)
     fun publishTitle(titleOverride: ComposableStringHolder?, verifyDestination: (Destination) -> Boolean)
+    /** @return true if navigated within the current window, false if opened in a new one */
     fun navigate(
         destination: Destination,
         preference: NavigationPreference = NavigationPreference.AUTO,
         invalidateHolderId: Boolean = false,
         initialTitle: ComposableStringHolder? = null,
-    )
+    ): Boolean
     fun closeScreen(keyHandler: KeyboardActionHandler): Boolean
     fun isNavigationDestinationApplicable(destination: Destination): Boolean
 
@@ -68,17 +69,32 @@ class DefaultDestinationStateHolder(
         preference: NavigationPreference,
         invalidateHolderId: Boolean,
         initialTitle: ComposableStringHolder?,
-    ) {
-        when (preference) {
-            NavigationPreference.REPLACE -> navigateThis(destination, invalidateHolderId)
-            NavigationPreference.NEW_WINDOW_SAME_TASK -> UiState.openWindow(destination, false, initialTitle)
-            NavigationPreference.NEW_WINDOW_NEW_TASK -> UiState.openWindow(destination, true, initialTitle)
+    ): Boolean {
+        return when (preference) {
+            NavigationPreference.REPLACE -> {
+                navigateThis(destination, invalidateHolderId)
+                true
+            }
+            NavigationPreference.NEW_WINDOW_SAME_TASK -> {
+                UiState.openWindow(destination, false, initialTitle)
+                false
+            }
+            NavigationPreference.NEW_WINDOW_NEW_TASK -> {
+                UiState.openWindow(destination, true, initialTitle)
+                false
+            }
             NavigationPreference.AUTO -> {
                 val currentCategory = state.value.destination.category
                 when {
                     currentCategory == DestinationCategory.WILDCARD ||
-                    currentCategory == destination.category -> navigateThis(destination, invalidateHolderId)
-                    else -> UiState.openWindow(destination, false, initialTitle)
+                    currentCategory == destination.category -> {
+                        navigateThis(destination, invalidateHolderId)
+                        true
+                    }
+                    else -> {
+                        UiState.openWindow(destination, false, initialTitle)
+                        false
+                    }
                 }
             }
         }

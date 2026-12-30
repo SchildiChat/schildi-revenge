@@ -121,6 +121,7 @@ fun ImmutableList<SpaceListDataSource.AbstractSpaceHierarchyItem>?.toSelectionSt
 fun Modifier.spaceSwipe(
     swipeState: SpaceSwipeState,
     selectionState: ActiveSpaceSelectionState,
+    enabled: Boolean,
     selectSpace: (SpaceListDataSource.AbstractSpaceHierarchyItem?) -> Unit,
 ): Modifier {
     val isTouch = LocalKeyboardActionHandler.current.lastPointerType.collectAsState().value == PointerType.Touch
@@ -134,7 +135,7 @@ fun Modifier.spaceSwipe(
     val decay: DecayAnimationSpec<Float> = rememberSplineBasedDecay()
     return draggable(
         orientation = Orientation.Horizontal,
-        enabled = selectionState.canSwipe,
+        enabled = enabled && selectionState.canSwipe,
         onDragStopped = { velocity ->
             val targetOffsetX = decay.calculateTargetValue(
                 swipeState.offsetX.floatValue,

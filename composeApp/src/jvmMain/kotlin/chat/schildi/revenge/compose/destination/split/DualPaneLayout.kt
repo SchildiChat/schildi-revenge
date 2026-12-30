@@ -186,16 +186,16 @@ class MultiPaneLayoutDestinationStateHolderWrapper(
         preference: NavigationPreference,
         invalidateHolderId: Boolean,
         initialTitle: ComposableStringHolder?
-    ) {
+    ): Boolean {
         // Intercept supported panes
         if (preference == NavigationPreference.AUTO || preference == NavigationPreference.REPLACE) {
             if (interceptNavigation(destination)) {
-                return
+                return true
             }
         }
         // Fallback to parent navigation behavior if possible, so we'd rather replace the whole split
         // then having incompatible stuff in it
-        (parent ?: inner).navigate(
+        return (parent ?: inner).navigate(
             destination,
             preference,
             invalidateHolderId,

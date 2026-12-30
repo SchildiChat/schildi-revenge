@@ -108,6 +108,7 @@ fun InboxScreen(
 
     // Filters that should reset list state
     val searchQuery = LocalKeyboardActionHandler.current.searchQueryForDestination(viewModel)
+    val userSearchQuery = LocalKeyboardActionHandler.current.searchQueryForDestination(viewModel.userSearchProvider)
     val accounts = viewModel.accounts.collectAsState().value
     val accountsSorted = viewModel.accountsSorted.collectAsState().value
     val accountUnreadCounts = viewModel.accountUnreadCounts.collectAsState().value
@@ -128,12 +129,16 @@ fun InboxScreen(
         searchQuery,
         selectedSpace?.selectionId,
     )
+    val userSearchListState = rememberLazyListStateKeyed(
+        destination,
+        userSearchQuery,
+    )
 
     val drafts by DraftRepo.threadsWithDrafts.collectAsState(persistentMapOf())
     FocusContainer(
         LocalSearchProvider provides viewModel,
         LocalKeyboardActionProvider provides viewModel.hierarchicalKeyboardActionProvider(),
-        LocalListActionProvider provides rememberListActions(listState),
+        LocalListActionProvider provides rememberListActions(if (userSearchQuery == null) listState else userSearchListState),
         modifier = modifier.windowInsetsPadding(
             WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         ),
@@ -153,12 +158,13 @@ fun InboxScreen(
                 val dmsByHeroes = viewModel.dmsByHeroes.collectAsState().value
                 val needsAccountDisambiguation = (accountsSorted?.count { it.isCurrentlyVisible } ?: 0) > 1
 
+                val showSpaceUi = viewModel.showSpaceUi.collectAsState().value && userSearchQuery == null
                 val spaceSwipeState = rememberSpaceSwipeState()
                 val spaceSelectionState = spaces.toSelectionState(spaceSelection)
 
                 if (!spaces.isNullOrEmpty()) {
                     AnimatedVisibility(
-                        visible = viewModel.showSpaceUi.collectAsState().value,
+                        visible = showSpaceUi,
                         enter = slideInVertically(tween(Anim.DURATION)) { -it } +
                                 expandVertically(tween(Anim.DURATION), expandFrom = Alignment.Top),
                         exit = slideOutVertically(tween(Anim.DURATION)) { -it } +
@@ -199,6 +205,7 @@ fun InboxScreen(
                         .spaceSwipe(
                             swipeState = spaceSwipeState,
                             selectionState = spaceSelectionState,
+                            enabled = showSpaceUi,
                         ) { space ->
                             viewModel.setSpaceSelection(
                                 if (spaceSelection.isEmpty()) {
@@ -212,7 +219,26 @@ fun InboxScreen(
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (rooms.isNullOrEmpty()) {
+                    if (userSearchQuery != null) {
+                        Column(contentModifier.fillMaxSize()) {
+                            if (!accountsSorted.isNullOrEmpty()) {
+                                AccountSelectorRow(
+                                    viewModel = viewModel,
+                                    accounts = accountsSorted,
+                                    unreadCounts = accountUnreadCounts,
+                                    modifier = Modifier.padding(vertical = Dimens.listPadding),
+                                )
+                            }
+                            InboxUserSearchResults(
+                                userSearchProvider = viewModel.userSearchProvider,
+                                searchQuery = userSearchQuery,
+                                listState = userSearchListState,
+                                needsAccountDisambiguation = needsAccountDisambiguation,
+                                accounts = accounts,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    } else if (rooms.isNullOrEmpty()) {
                         Column(contentModifier.fillMaxSize()) {
                             if (!accountsSorted.isNullOrEmpty()) {
                                 AccountSelectorRow(

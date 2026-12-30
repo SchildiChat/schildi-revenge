@@ -194,6 +194,8 @@
     <string name="action_copy_event_source_content">Copy event content</string>
     <string name="action_load_event_source_into_composer">Compose from source</string>
     <string name="action_create">Create</string>
+    <string name="action_find_users">Find users</string>
+    <string name="action_create_group_chat">Create new group chat</string>
     <string name="action_none">None</string>
     <string name="action_close_unread">Close unread</string>
     <string name="action_space_discovery">Discover space</string>
@@ -319,6 +321,7 @@
     <string name="hint_history_visibility">History visibility</string>
     <string name="hint_join_rule">Join rule</string>
     <string name="hint_room_via">Via: %1$s</string>
+    <string name="hint_via">Via %1$s</string>
     <string name="hint_nothing_selected">Nothing selected</string>
     <string name="hint_preset_default">Preset default</string>
     <string name="hint_published">Published</string>
@@ -806,6 +809,7 @@
 
     <string name="empty_screen_placeholder_search">No search results</string>
     <string name="empty_screen_placeholder_search_in_progress">Searching...</string>
+    <string name="empty_screen_placeholder_search_users">Search users by name or ID</string>
     <string name="empty_screen_placeholder_space">Selected space is empty</string>
     <string name="empty_screen_placeholder_inbox">No chats yet</string>
     <string name="empty_screen_placeholder_room_members">No known room members</string>

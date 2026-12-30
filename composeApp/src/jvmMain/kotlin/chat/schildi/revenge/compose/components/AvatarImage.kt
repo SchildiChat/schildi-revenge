@@ -77,7 +77,7 @@ fun AvatarImage(
     allowAnimated: Boolean = ScPrefs.ANIMATE_AVATARS.value(),
 ) {
     if (source == EditImageValue.Cleared) {
-        AvatarFallback(displayName, shape, size, fallbackColorSource = fallbackColorSource, sessionId = sessionId)
+        AvatarFallback(displayName, shape, size, modifier, fallbackColorSource = fallbackColorSource, sessionId = sessionId)
         return
     }
     // Model doesn't appear different enough from adding the option to invalidate on setting toggle, so key it

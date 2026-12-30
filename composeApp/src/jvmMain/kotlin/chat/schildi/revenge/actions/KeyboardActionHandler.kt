@@ -505,7 +505,8 @@ class KeyboardActionHandler(
         it.asSearchMode()?.query ?: ""
     }
 
-    val activeSearchProvider = mode.map {
+    /** Use for UI components that aren't destination-specific, otherwise use [activeSearchProviderFor]. */
+    val globalSearchProvider = mode.map {
         it.asSearchMode()?.searchProvider
     }.stateIn(scope, SharingStarted.Eagerly, null)
 
@@ -514,9 +515,10 @@ class KeyboardActionHandler(
         it.asSearchMode()?.takeIf { it.searchProvider == searchProvider }?.query
     }
 
-    fun needsKeyboardSearchBar(searchProvider: SearchProvider?) = mode.map { m ->
-        m.asSearchMode()?.takeIf { searchProvider == it.searchProvider || searchProvider == null } != null
-    }.stateIn(scope, SharingStarted.Eagerly, false)
+    @Composable
+    fun activeSearchProviderFor(baseSearchProvider: SearchProvider) = globalSearchProvider.collectAsState().value?.takeIf {
+        it == baseSearchProvider || it == baseSearchProvider.userSearchProvider
+    }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val commandSuggestionsState = mode.flatMapLatest { mode ->
@@ -713,7 +715,6 @@ class KeyboardActionHandler(
                 val destination = action.buildDestination()
                 when (action) {
                     is InteractionAction.Navigate -> {
-                        updateMode { KeyboardActionMode.Navigation }
                         navigateAuto(
                             destination,
                             destinationStateHolder,
@@ -792,11 +793,14 @@ class KeyboardActionHandler(
         if (!effectiveStateHolder.isNavigationDestinationApplicable(destination)) {
             return ActionResult.Inapplicable
         }
-        effectiveStateHolder.navigate(
+        val staysInWindow = effectiveStateHolder.navigate(
             destination,
             NavigationPreference.AUTO,
             invalidateHolderId = invalidateHolderId,
         )
+        if (staysInWindow) {
+            updateMode { KeyboardActionMode.Navigation }
+        }
         dismissAllContextMenus()
         return ActionResult.Success()
     }
@@ -2105,14 +2109,16 @@ class KeyboardActionHandler(
                     }
                 }
                 Action.Global.SearchUsers -> {
-                    val previousSearch = mode.value.asSearchMode()
+                    val previousSearch = mode.value.asSearchMode()?.takeIf {
+                        it.searchProvider is UserSearchProvider || it.searchProvider.userSearchProvider != null
+                    }
                     val focused = context.focused()
                     val searchProvider = previousSearch?.searchProvider ?: focused?.actions?.searchProvider
                     val userSearchProvider = searchProvider as? UserSearchProvider
                         ?: searchProvider?.userSearchProvider
                         ?: return ActionResult.Inapplicable
                     handleSearchUpdate(
-                        previousSearch?.query,
+                        previousSearch?.query ?: "",
                         userSearchProvider,
                         previousSearch?.searchFocusContainer ?: focused?.parent?.uuid,
                         navigating = false,

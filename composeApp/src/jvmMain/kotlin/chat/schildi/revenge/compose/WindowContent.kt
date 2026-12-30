@@ -51,7 +51,7 @@ fun WindowContent(
         val keyboardActionHandler = LocalKeyboardActionHandler.current
         val publishedMessages = keyboardActionHandler.messageBoard.collectAsState().value
         val showSearchBar = ScPrefs.MINIMAL_MODE.value() &&
-                keyboardActionHandler.needsKeyboardSearchBar(null).collectAsState().value
+                keyboardActionHandler.globalSearchProvider.collectAsState().value != null
         val showCommandBar = keyboardActionHandler.mode.collectAsState().value is KeyboardActionMode.Command
         val showsBottomContent = showSearchBar || showCommandBar ||
                 publishedMessages.any { it.dismissedTimestamp == null }

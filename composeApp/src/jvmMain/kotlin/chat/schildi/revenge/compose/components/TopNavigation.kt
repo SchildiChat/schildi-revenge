@@ -207,16 +207,16 @@ fun RowScope.TopNavigationSearchOrTitle(
     onTitleClick: (() -> Unit)? = null,
 ) {
     val keyHandler = LocalKeyboardActionHandler.current
-    val searchBarVisible = keyHandler.needsKeyboardSearchBar(searchProvider).collectAsState().value
+    val activeSearchProvider = keyHandler.activeSearchProviderFor(searchProvider)
     AnimatedContent(
-        searchBarVisible,
+        activeSearchProvider != null,
         modifier.weight(1f),
         transitionSpec = { fadeIn(Dimens.tween()) togetherWith fadeOut(Dimens.tween()) }
     ) { searchBarVisible ->
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (searchBarVisible) {
                 SearchBar(
-                    searchProvider,
+                    activeSearchProvider ?: searchProvider,
                     searchFocusContainer,
                     Modifier.weight(1f),
                     showClearButton = true,

@@ -169,14 +169,8 @@ fun InboxRow(
                         displayName = room.summary.info.name ?: "",
                         fallbackColorSource = bridgeProtocol?.avatarUrl?.let(::MediaSource),
                     )
-                    user?.avatarUrl?.takeIf { needsAccountDisambiguation }?.let { userAvatar ->
-                        AvatarImage(
-                            source = MediaSource(userAvatar),
-                            size = Dimens.Inbox.accountAvatar,
-                            shape = Dimens.ownAccountAvatarShape,
-                            displayName = user.displayName ?: user.userId.value,
-                            modifier = Modifier.align(Alignment.BottomStart),
-                        )
+                    if (user != null && needsAccountDisambiguation) {
+                        AccountAvatarBadge(user, Modifier.align(Alignment.BottomStart))
                     }
                     bridgeProtocol?.let { protocol ->
                         protocol.avatarUrl?.let { bridgeAvatar ->

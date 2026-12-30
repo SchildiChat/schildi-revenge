@@ -1,6 +1,7 @@
 package chat.schildi.revenge.compose.destination.conversation.userlist
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -45,6 +46,25 @@ fun <T : UserListItem>UserListRow(
     leadingContent: @Composable () -> Unit = {},
     trailingContent: @Composable () -> Unit = {},
 ) {
+    UserListRow(
+        item = item,
+        actionProvider = actionProvider,
+        modifier = modifier,
+        leadingContent = leadingContent,
+        trailingContent = trailingContent,
+    )
+}
+
+@Composable
+fun UserListRow(
+    item: UserListItem,
+    actionProvider: ActionProvider,
+    modifier: Modifier = Modifier,
+    leadingContent: @Composable () -> Unit = {},
+    avatarBadge: @Composable BoxScope.() -> Unit = {},
+    supportingContent: @Composable () -> Unit = {},
+    trailingContent: @Composable () -> Unit = {},
+) {
     Row(
         modifier
             .keyFocusable(
@@ -56,13 +76,15 @@ fun <T : UserListItem>UserListRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         leadingContent()
-        AvatarImage(
-            source = item.avatarUrl?.let { MediaSource(it) },
-            size = Dimens.Inbox.avatar,
-            shape = Dimens.avatarShape,
-            displayName = item.displayName ?: item.userId.value,
-            modifier = modifier,
-        )
+        Box {
+            AvatarImage(
+                source = item.avatarUrl?.let { MediaSource(it) },
+                size = Dimens.Inbox.avatar,
+                shape = Dimens.avatarShape,
+                displayName = item.displayName ?: item.userId.value,
+            )
+            avatarBadge()
+        }
         SelectionContainerUnlessTouch(Modifier.weight(1f)) {
             Column {
                 Text(
@@ -81,6 +103,7 @@ fun <T : UserListItem>UserListRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                supportingContent()
             }
         }
         Box {

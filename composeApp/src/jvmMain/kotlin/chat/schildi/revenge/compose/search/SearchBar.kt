@@ -40,7 +40,7 @@ fun SearchBar(
     val handler = LocalKeyboardActionHandler.current
     val isFocused = remember { mutableStateOf(false) }
     val searchValue = handler.globalSearchQuery.collectAsState("").value
-    val searchHint = (searchProvider ?: handler.activeSearchProvider.collectAsState().value)?.searchHint
+    val searchHint = (searchProvider ?: handler.globalSearchProvider.collectAsState().value)?.searchHint
         ?: Res.string.hint_search.toStringHolder()
     val focusManager = LocalFocusManager.current
     PlatformBackHandler(enabled = searchValue.isNotEmpty() || isFocused.value) {
