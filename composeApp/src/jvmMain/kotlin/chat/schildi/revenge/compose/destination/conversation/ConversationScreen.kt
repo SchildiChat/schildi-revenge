@@ -71,6 +71,8 @@ import chat.schildi.revenge.compose.composer.ComposerRow
 import chat.schildi.revenge.compose.destination.SplashScreenContent
 import chat.schildi.revenge.compose.destination.conversation.event.EventHighlight
 import chat.schildi.revenge.compose.destination.conversation.event.message.LocalUrlPreviewStateProvider
+import chat.schildi.revenge.compose.destination.conversation.event.sender.LocalUserMenuContext
+import chat.schildi.revenge.compose.destination.conversation.event.sender.UserMenuContext
 import chat.schildi.revenge.compose.destination.conversation.virtual.PagingIndicator
 import chat.schildi.revenge.compose.destination.split.requireSinglePaneLayout
 import chat.schildi.revenge.compose.focus.FocusContainer
@@ -344,6 +346,7 @@ fun ConversationScreen(
         }
 
         val listAction = rememberListActions(listState, isReverseList = true)
+        val roomMembersById = viewModel.roomMembersById.collectAsState()
         FocusContainer(
             LocalThreadId provides viewModel.threadId.collectAsState().value,
             LocalSearchProvider provides viewModel,
@@ -358,10 +361,15 @@ fun ConversationScreen(
             LocalMatrixBodyDrawStyle provides matrixBodyDrawStyle(),
             LocalMediaPolicy provides viewModel.mediaPolicy.collectAsState().value,
             LocalMessageStyle provides messageStyle,
+            LocalUserMenuContext provides UserMenuContext(
+                sessionId = viewModel.sessionId,
+                roomId = viewModel.roomId,
+                roomMembersById = roomMembersById.value,
+                permissions = viewModel.roomMemberPermissions.collectAsState().value,
+            ),
             role = FocusRole.DESTINATION_ROOT_CONTAINER,
             modifier = Modifier.fillMaxSize(),
         ) {
-            val roomMembersById = viewModel.roomMembersById.collectAsState()
             val highlightedJumpTargetEventId = (targetEvent as? EventJumpTarget.Event)?.let {
                 if (it.highlight) {
                     it.eventId

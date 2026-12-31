@@ -37,22 +37,20 @@ import chat.schildi.revenge.compose.components.keyboardShortcutFromIndex
 import chat.schildi.resources.toStringHolder
 import chat.schildi.revenge.compose.components.ContextMenuSubmenuEntry
 import chat.schildi.revenge.compose.components.KeyboardShortcutHighlightStrategy
-import chat.schildi.revenge.compose.destination.conversation.userlist.contextMenu
+import chat.schildi.revenge.compose.destination.conversation.event.sender.LocalUserMenuContext
+import chat.schildi.revenge.compose.destination.conversation.event.sender.contextMenu
 import chat.schildi.revenge.compose.focus.rememberFocusId
 import chat.schildi.revenge.config.keybindings.Action
 import chat.schildi.revenge.config.keybindings.DestinationEnum
-import chat.schildi.revenge.model.RoomMemberPermissions
 import chat.schildi.revenge.model.conversation.ConversationPermissions
 import chat.schildi.revenge.model.conversation.MessageMetadata
 import chat.schildi.revenge.model.conversation.isStateEvent
 import chat.schildi.revenge.model.isForwardable
-import chat.schildi.revenge.model.userlist.RoomMemberItem
 import chat.schildi.revenge.preferences.value
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.matrix.api.room.MessageEventType
-import io.element.android.libraries.matrix.api.room.RoomMember
 import io.element.android.libraries.matrix.api.timeline.item.EventThreadInfo
 import io.element.android.libraries.matrix.api.timeline.item.event.EventTimelineItem
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageContent
@@ -98,8 +96,6 @@ fun EventTimelineItem.contextMenu(
     sessionId: SessionId,
     roomId: RoomId,
     permissions: ConversationPermissions?,
-    senderMember: RoomMember?,
-    memberPermissions: RoomMemberPermissions?,
     messageMetadata: MessageMetadata?,
     currentThreadId: ThreadId?,
     modeSupportsComposer: Boolean,
@@ -120,13 +116,7 @@ fun EventTimelineItem.contextMenu(
     }
     val usesKeyboard = LocalKeyboardActionHandler.current.keyboardPrimaryWithoutSettingOverride.collectAsState().value
     val threadRootId = (threadInfo() as? EventThreadInfo.ThreadResponse)?.threadRootId?.value ?: eventId?.value
-    val canManageUsers = memberPermissions != null && (memberPermissions.canKick || memberPermissions.canBan)
-    val userMenu = senderMember?.takeIf { canManageUsers }?.let(::RoomMemberItem)?.contextMenu(
-        sessionId,
-        roomId,
-        memberPermissions?.copy(canInvite = false),
-        isSubmenu = true,
-    ) ?: persistentListOf()
+    val userMenu = LocalUserMenuContext.current?.contextMenu(sender) ?: persistentListOf()
     return listOfNotNull(
         ContextMenuActionEntry(
             Res.string.action_download_and_open.toStringHolder(),
@@ -210,14 +200,14 @@ fun EventTimelineItem.contextMenu(
             Action.Navigation.NavigateAuto,
             actionArgs = persistentListOf(DestinationEnum.UserDetails.destName, sessionId.value, sender.value, roomId.value),
             keyboardShortcut = Key.U,
-        ).takeIf { usesKeyboard && userMenu.size <= 1 },
+        ).takeIf { usesKeyboard && userMenu.isEmpty() },
         ContextMenuSubmenuEntry(
             Res.string.action_user.toStringHolder(),
             rememberVectorPainter(Icons.Default.Person),
             rememberFocusId(),
             userMenu,
             keyboardShortcut = Key.U,
-        ).takeIf { userMenu.size > 1 },
+        ).takeIf { userMenu.isNotEmpty() },
         ContextMenuActionEntry(
             Res.string.action_copy_body.toStringHolder(),
             rememberVectorPainter(Icons.Default.ContentCopy),

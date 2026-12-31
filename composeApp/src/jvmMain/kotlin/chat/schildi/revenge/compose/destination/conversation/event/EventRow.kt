@@ -82,7 +82,6 @@ fun EventRow(
         rememberMatrixFormatInteractionState(it)
     }
     val roomPermissions = viewModel.roomPermissions.collectAsState().value
-    val roomMemberPermissions = viewModel.roomMemberPermissions.collectAsState().value
     val currentThreadId = LocalThreadId.current
     WithContextMenu(
         focusId,
@@ -90,8 +89,6 @@ fun EventRow(
             viewModel.sessionId,
             viewModel.roomId,
             roomPermissions,
-            roomMembersById[event.sender],
-            roomMemberPermissions,
             messageMetadata,
             currentThreadId,
             modeSupportsComposer = viewModel.modeSupportsComposer,
