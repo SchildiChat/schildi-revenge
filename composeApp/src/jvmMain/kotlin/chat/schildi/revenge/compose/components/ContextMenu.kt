@@ -3,6 +3,7 @@ package chat.schildi.revenge.compose.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -396,7 +397,10 @@ private fun ContextMenuDropdownMenuItemContent(
                     }
                 }
             }
-            Text(text)
+            Text(
+                text,
+                modifier = Modifier.padding(vertical = Dimens.listPaddingSmall),
+            )
         },
         onClick = onClick,
     )
