@@ -101,6 +101,8 @@
     <string name="action_leave_unnamed_room_prompt">Leave room?</string>
     <string name="action_reject_room_invite_prompt">Reject room invite?</string>
     <string name="action_kick_user_prompt">Kick %1$s?</string>
+    <string name="action_uninvite_user_prompt">Uninvite %1$s?</string>
+    <string name="action_deny_knock_prompt">Deny knock by %1$s?</string>
     <string name="action_ban_user_prompt">Ban %1$s?</string>
     <string name="action_unban_user_prompt">Unban %1$s?</string>
     <string name="action_logout_session_prompt">Logout %1$s?</string>
@@ -201,6 +203,8 @@
     <string name="action_create_group_chat">Create new group chat</string>
     <string name="action_invite_users">Invite users</string>
     <string name="action_invite">Invite</string>
+    <string name="action_uninvite">Uninvite</string>
+    <string name="action_deny_knock">Deny knock</string>
     <string name="action_kick">Kick</string>
     <string name="action_ban">Ban</string>
     <string name="action_unban">Unban</string>

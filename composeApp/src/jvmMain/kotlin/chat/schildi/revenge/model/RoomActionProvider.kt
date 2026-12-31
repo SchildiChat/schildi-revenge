@@ -37,6 +37,7 @@ import io.element.android.libraries.matrix.api.room.BaseRoom
 import io.element.android.libraries.matrix.api.room.CurrentUserMembership
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.RoomMember
+import io.element.android.libraries.matrix.api.room.RoomMembershipState
 import io.element.android.libraries.matrix.api.room.RoomNotificationMode
 import io.element.android.libraries.matrix.api.room.powerlevels.UserRoleChange
 import io.element.android.libraries.matrix.api.room.roomMembers
@@ -52,6 +53,8 @@ import org.matrix.rustcomponents.sdk.matrixRoomAliasPermalink
 import shire.res.generated.resources.Res
 import shire.res.generated.resources.action_ban
 import shire.res.generated.resources.action_ban_user_prompt
+import shire.res.generated.resources.action_deny_knock
+import shire.res.generated.resources.action_deny_knock_prompt
 import shire.res.generated.resources.action_kick
 import shire.res.generated.resources.action_kick_user_prompt
 import shire.res.generated.resources.action_leave
@@ -64,6 +67,8 @@ import shire.res.generated.resources.action_report_event_prompt
 import shire.res.generated.resources.action_report_room_prompt
 import shire.res.generated.resources.action_unban
 import shire.res.generated.resources.action_unban_user_prompt
+import shire.res.generated.resources.action_uninvite
+import shire.res.generated.resources.action_uninvite_user_prompt
 import shire.res.generated.resources.command_copy_name_full_account_data
 import shire.res.generated.resources.command_copy_name_full_room_state
 import shire.res.generated.resources.toast_added_to_space
@@ -235,14 +240,23 @@ class RoomActionProvider(
                 val joinedRoom = (room as? JoinedRoom) ?: return ActionResult.Inapplicable
                 val userId = UserId(args.firstOrNull().orActionValidationError())
                 val reason = args.getOrNull(1)
+                val membership = joinedRoom.peekMember(userId)?.membership
                 context.withRoomActionConfirmation(
                     actionName = action.name,
                     room = joinedRoom,
                     isPeekedRoom = isPeekedRoom,
-                    prompt = Res.string.action_kick_user_prompt.toStringHolder(
+                    prompt = when (membership) {
+                        RoomMembershipState.INVITE -> Res.string.action_uninvite_user_prompt
+                        RoomMembershipState.KNOCK -> Res.string.action_deny_knock_prompt
+                        else -> Res.string.action_kick_user_prompt
+                    }.toStringHolder(
                         joinedRoom.peekDisambiguatedDisplayName(userId).toStringHolder()
                     ),
-                    confirmText = Res.string.action_kick.toStringHolder(),
+                    confirmText = when (membership) {
+                        RoomMembershipState.INVITE -> Res.string.action_uninvite
+                        RoomMembershipState.KNOCK -> Res.string.action_deny_knock
+                        else -> Res.string.action_kick
+                    }.toStringHolder(),
                 ) {
                     it.kickUser(userId, reason).toActionResult()
                 }
@@ -476,10 +490,11 @@ class RoomActionProvider(
         }
     }
 
-    private fun BaseRoom.peekDisambiguatedDisplayName(userId: UserId): String {
-        val member = membersStateFlow.value.roomMembers()?.find { it.userId == userId }
-        return member?.disambiguatedDisplayName ?: userId.value
-    }
+    private fun BaseRoom.peekMember(userId: UserId): RoomMember? =
+        membersStateFlow.value.roomMembers()?.find { it.userId == userId }
+
+    private fun BaseRoom.peekDisambiguatedDisplayName(userId: UserId): String =
+        peekMember(userId)?.disambiguatedDisplayName ?: userId.value
 
     private suspend inline fun <reified T : BaseRoom> ActionContext.withRoomActionConfirmation(
         actionName: String,
