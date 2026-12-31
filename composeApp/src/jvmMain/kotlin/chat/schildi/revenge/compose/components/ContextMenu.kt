@@ -40,6 +40,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
 import chat.schildi.revenge.Dimens
 import chat.schildi.revenge.actions.ActionContext
 import chat.schildi.revenge.actions.ActionResult
@@ -55,6 +56,12 @@ import shire.res.generated.resources.Res
 import shire.res.generated.resources.action_enter_command_mode
 import kotlin.uuid.Uuid
 
+enum class KeyboardShortcutHighlightStrategy {
+    TRY_INLINE,
+    PREPEND,
+    APPEND,
+}
+
 sealed interface ContextMenuEntry {
     val title: ComposableStringHolder
     val icon: Painter?
@@ -64,6 +71,7 @@ sealed interface ContextMenuEntry {
     val enabled: Boolean
     val autoCloseMenu: Boolean
     val dismissParentsOnAutoClose: Boolean
+    val keyboardShortcutHighlightStrategy: KeyboardShortcutHighlightStrategy
 }
 
 sealed interface ContextMenuDecoration {
@@ -84,6 +92,7 @@ data class ContextMenuActionEntry(
     override val enabled: Boolean = true,
     override val autoCloseMenu: Boolean = decoration == null,
     override val dismissParentsOnAutoClose: Boolean = false,
+    override val keyboardShortcutHighlightStrategy: KeyboardShortcutHighlightStrategy = KeyboardShortcutHighlightStrategy.TRY_INLINE,
 ) : ContextMenuEntry
 
 data class ContextMenuCallbackEntry(
@@ -96,6 +105,7 @@ data class ContextMenuCallbackEntry(
     override val enabled: Boolean = true,
     override val autoCloseMenu: Boolean = decoration == null,
     override val dismissParentsOnAutoClose: Boolean = false,
+    override val keyboardShortcutHighlightStrategy: KeyboardShortcutHighlightStrategy = KeyboardShortcutHighlightStrategy.TRY_INLINE,
 ) : ContextMenuEntry
 
 data class ContextMenuSubmenuEntry(
@@ -107,6 +117,7 @@ data class ContextMenuSubmenuEntry(
     override val keyboardShortcut: Key? = null,
     override val critical: Boolean = false,
     override val enabled: Boolean = true,
+    override val keyboardShortcutHighlightStrategy: KeyboardShortcutHighlightStrategy = KeyboardShortcutHighlightStrategy.TRY_INLINE,
 ) : ContextMenuEntry {
     override val autoCloseMenu = false
     override val dismissParentsOnAutoClose: Boolean = false
@@ -372,34 +383,68 @@ private fun ContextMenuDropdownMenuItemContent(
         },
         text = {
             val title = entry.title.render()
+            val hintColor = MaterialTheme.colorScheme.onSurfaceVariant
             val text = remember(entry, title, keyboardShortcutsEnabled) {
                 val keyboardShortcut = entry.keyboardShortcut
                 if (keyboardShortcut == null || !keyboardShortcutsEnabled) {
                     AnnotatedString(title)
                 } else {
                     val keyText = keyboardShortcut.displayName().lowercase()
-                    val keyIndex = title.lowercase().indexOf(keyText)
-                    buildAnnotatedString {
-                        append(title)
-                        if (keyIndex >= 0) {
-                            addStyle(
-                                SpanStyle(textDecoration = TextDecoration.Underline),
-                                keyIndex,
-                                keyIndex + 1,
-                            )
-                        } else {
-                            append(" (")
-                            withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) {
-                                append(keyText)
+                    when (entry.keyboardShortcutHighlightStrategy) {
+                        KeyboardShortcutHighlightStrategy.TRY_INLINE -> {
+                            val keyIndex = title.lowercase().indexOf(keyText)
+                            buildAnnotatedString {
+                                append(title)
+                                if (keyIndex >= 0) {
+                                    addStyle(
+                                        SpanStyle(textDecoration = TextDecoration.Underline),
+                                        keyIndex,
+                                        keyIndex + 1,
+                                    )
+                                } else {
+                                    withStyle(SpanStyle(color = hintColor)) {
+                                        append(" (")
+                                        withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) {
+                                            append(keyText)
+                                        }
+                                        append(")")
+                                    }
+                                }
                             }
-                            append(")")
+                        }
+                        KeyboardShortcutHighlightStrategy.PREPEND -> {
+                            buildAnnotatedString {
+                                withStyle(SpanStyle(color = hintColor)) {
+                                    append(keyText)
+                                    append(": ")
+                                }
+                                append(title)
+                            }
+                        }
+                        KeyboardShortcutHighlightStrategy.APPEND -> {
+                            buildAnnotatedString {
+                                append(title)
+                                withStyle(SpanStyle(color = hintColor)) {
+                                    append(" (")
+                                    withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) {
+                                        append(keyText)
+                                    }
+                                    append(")")
+                                }
+                            }
                         }
                     }
                 }
             }
+            // Shouldn't limit rendered lines if we'd risk hiding keyboard shortcut indication by accident
+            val canLimitLines = !keyboardShortcutsEnabled ||
+                    entry.keyboardShortcut == null ||
+                    entry.keyboardShortcutHighlightStrategy == KeyboardShortcutHighlightStrategy.PREPEND
             Text(
                 text,
                 modifier = Modifier.padding(vertical = Dimens.listPaddingSmall),
+                maxLines = if (canLimitLines) 3 else 100,
+                overflow = TextOverflow.MiddleEllipsis,
             )
         },
         onClick = onClick,

@@ -54,6 +54,7 @@ import chat.schildi.revenge.actions.readClipboardHtml
 import chat.schildi.revenge.actions.readClipboardText
 import chat.schildi.revenge.actions.toActionResult
 import chat.schildi.revenge.compose.components.ContextMenuActionEntry
+import chat.schildi.revenge.compose.components.KeyboardShortcutHighlightStrategy
 import chat.schildi.revenge.compose.components.keyboardShortcutFromIndex
 import chat.schildi.revenge.compose.destination.conversation.virtual.TimelineItemDebugLineInstance
 import chat.schildi.revenge.compose.search.SearchProvider
@@ -3003,6 +3004,7 @@ class ConversationViewModel(
                                                     action = Action.Global.OpenLink,
                                                     actionArgs = persistentListOf(url),
                                                     keyboardShortcut = index.keyboardShortcutFromIndex(),
+                                                    keyboardShortcutHighlightStrategy = KeyboardShortcutHighlightStrategy.PREPEND,
                                                 )
                                             }.toPersistentList(),
                                             allowDetached = true,

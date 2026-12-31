@@ -36,6 +36,7 @@ import chat.schildi.revenge.compose.components.enterCommandModeContextMenuAction
 import chat.schildi.revenge.compose.components.keyboardShortcutFromIndex
 import chat.schildi.resources.toStringHolder
 import chat.schildi.revenge.compose.components.ContextMenuSubmenuEntry
+import chat.schildi.revenge.compose.components.KeyboardShortcutHighlightStrategy
 import chat.schildi.revenge.compose.focus.rememberFocusId
 import chat.schildi.revenge.config.keybindings.Action
 import chat.schildi.revenge.config.keybindings.DestinationEnum
@@ -258,6 +259,7 @@ fun EventTimelineItem.contextMenu(
                         enabled = enabled,
                         decoration = if (isMyVote) ContextMenuDecoration.CheckMark else null,
                         keyboardShortcut = index.keyboardShortcutFromIndex(),
+                        keyboardShortcutHighlightStrategy = KeyboardShortcutHighlightStrategy.APPEND,
                         dismissParentsOnAutoClose = true,
                         autoCloseMenu = maxSelections <= 1L,
                     )
