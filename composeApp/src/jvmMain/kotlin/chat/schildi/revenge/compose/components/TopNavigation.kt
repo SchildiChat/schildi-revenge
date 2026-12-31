@@ -57,7 +57,6 @@ import shire.res.generated.resources.Res
 import shire.res.generated.resources.action_close
 import shire.res.generated.resources.action_open_inbox
 import shire.res.generated.resources.hint_search
-import kotlin.uuid.Uuid
 
 @Composable
 fun TopNavigation(content: @Composable RowScope.() -> Unit) {
@@ -202,7 +201,6 @@ fun RowScope.TopNavigationSearchOrTitle(
     searchProvider: SearchProvider = LocalSearchProvider.current ?: run {
         throw IllegalStateException("Called TopNavigationSearchOrTitle without search provider")
     },
-    searchFocusContainer: Uuid? = null,
     contextMenuEntries: ImmutableList<ContextMenuEntry> = persistentListOf(enterCommandModeContextMenuAction()),
     onTitleClick: (() -> Unit)? = null,
 ) {
@@ -217,7 +215,6 @@ fun RowScope.TopNavigationSearchOrTitle(
             if (searchBarVisible) {
                 SearchBar(
                     activeSearchProvider ?: searchProvider,
-                    searchFocusContainer,
                     Modifier.weight(1f),
                     showClearButton = true,
                 )
@@ -227,7 +224,7 @@ fun RowScope.TopNavigationSearchOrTitle(
                     Icons.Default.Search,
                     stringResource(Res.string.hint_search)
                 ) {
-                    keyHandler.onSearchEnter(searchProvider, searchFocusContainer, "")
+                    keyHandler.onSearchEnter(searchProvider, "")
                 }
             }
         }

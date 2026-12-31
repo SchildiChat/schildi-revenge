@@ -100,7 +100,7 @@ fun WindowContent(
                         exit = slideOutVertically(tween(Anim.DURATION)) { it } +
                                 shrinkVertically(tween(Anim.DURATION), shrinkTowards = Alignment.Bottom),
                     ) {
-                        SearchBar(null, null)
+                        SearchBar(null)
                     }
 
                     // Command bar

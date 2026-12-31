@@ -28,12 +28,10 @@ import org.jetbrains.compose.resources.stringResource
 import shire.res.generated.resources.Res
 import shire.res.generated.resources.action_clear_search
 import shire.res.generated.resources.hint_search
-import kotlin.uuid.Uuid
 
 @Composable
 fun SearchBar(
     searchProvider: SearchProvider?,
-    searchFocusContainer: Uuid?,
     modifier: Modifier = Modifier,
     showClearButton: Boolean = false,
 ) {
@@ -50,7 +48,7 @@ fun SearchBar(
     TextField(
         value = searchValue,
         onValueChange = {
-            handler.onSearchType(it, searchProvider, searchFocusContainer)
+            handler.onSearchType(it, searchProvider)
         },
         label = {
             Text(
@@ -67,7 +65,7 @@ fun SearchBar(
             .keyFocusable(role = FocusRole.SEARCH_BAR),
         singleLine = true,
         keyboardActions = KeyboardActions {
-            handler.onSearchEnter(searchProvider, searchFocusContainer)
+            handler.onSearchEnter(searchProvider)
         },
         colors = TextFieldDefaults.colors().copy(
             focusedContainerColor = MaterialTheme.colorScheme.surface,

@@ -261,7 +261,6 @@ sealed interface KeyboardActionMode {
         val query: String,
         val searchProvider: SearchProvider,
         val navigating: Boolean,
-        val searchFocusContainer: Uuid?,
     ) : KeyboardActionMode
     data class Command(
         val query: TextFieldValue,
@@ -971,7 +970,7 @@ class KeyboardActionHandler(
                 _keyboardPrimary.value = true
                 updateMode { mode.copy(navigating = true) }
                 windowCoordinates?.let {
-                    focusClosestTo(it.topCenter, allowPartial = true, roles = FOCUSABLE_LIST_ITEMS)
+                    focusSearchResults(mode.searchProvider, it.topCenter)
                 }
                 true
             }
@@ -1108,8 +1107,14 @@ class KeyboardActionHandler(
         }
     }
 
-    private fun focusSearchResults(parentId: Uuid?) {
-        focusClosestTo(Offset.Zero, allowPartial = true, roles = FOCUSABLE_LIST_ITEMS, parentId = parentId)
+    private fun focusSearchResults(searchProvider: SearchProvider, position: Offset) {
+        focusableTargets.values.filter {
+            val itemSearchProvider = it.actions?.searchProvider
+            it.role in FOCUSABLE_LIST_ITEMS &&
+                    (itemSearchProvider == searchProvider || itemSearchProvider?.userSearchProvider == searchProvider)
+        }.minByOrNull {
+            distanceToRect(it.coordinates, position)
+        }?.focusRequester?.requestFocus()
     }
 
     private fun focusCurrentContainerRelative(
@@ -2102,7 +2107,7 @@ class KeyboardActionHandler(
                             focusByRole(FocusRole.SEARCH_BAR)
                             ActionResult.Success()
                         } else {
-                            handleSearchUpdate("", null, null, navigating = false) {
+                            handleSearchUpdate("", null, navigating = false) {
                                 focusByRole(FocusRole.SEARCH_BAR)
                             }.orActionInapplicable()
                         }
@@ -2120,7 +2125,6 @@ class KeyboardActionHandler(
                     handleSearchUpdate(
                         previousSearch?.query ?: "",
                         userSearchProvider,
-                        previousSearch?.searchFocusContainer ?: focused?.parent?.uuid,
                         navigating = false,
                     ) {
                         it.searchProvider.onSearchEnter(it.query)
@@ -3000,19 +3004,17 @@ class KeyboardActionHandler(
     fun onSearchType(
         query: String,
         searchProvider: SearchProvider?,
-        searchFocusContainer: Uuid?,
-    ) = handleSearchUpdate(query, searchProvider, searchFocusContainer, navigating = false) {
+    ) = handleSearchUpdate(query, searchProvider, navigating = false) {
         it.searchProvider.onSearchEnter(it.query)
     }
 
     fun onSearchEnter(
         searchProvider: SearchProvider?,
-        searchFocusContainer: Uuid?,
         query: String? = null,
     ) {
-        handleSearchUpdate(query, searchProvider, searchFocusContainer, navigating = true) {
+        handleSearchUpdate(query, searchProvider, navigating = true) {
             it.searchProvider.onSearchEnter(it.query)
-            focusSearchResults(it.searchFocusContainer)
+            focusSearchResults(it.searchProvider, Offset.Zero)
         }
     }
 
@@ -3028,7 +3030,6 @@ class KeyboardActionHandler(
     private fun handleSearchUpdate(
         query: String?,
         searchProvider: SearchProvider?,
-        searchFocusContainer: Uuid?,
         navigating: Boolean,
         handleSuccess: (KeyboardActionMode.Search) -> Unit,
     ): Boolean {
@@ -3039,7 +3040,6 @@ class KeyboardActionHandler(
                     query = query ?: mode.query,
                     navigating = navigating && (searchProvider == null || mode.searchProvider == searchProvider),
                     searchProvider = searchProvider ?: mode.searchProvider,
-                    searchFocusContainer = searchFocusContainer ?: mode.searchFocusContainer,
                 ).also {
                     success = it
                 }
@@ -3053,7 +3053,6 @@ class KeyboardActionHandler(
                             query = query ?: "",
                             searchProvider = current.actions.searchProvider,
                             navigating = navigating,
-                            searchFocusContainer = searchFocusContainer ?: current.parent?.uuid,
                         ).also {
                             success = it
                         }
@@ -3067,7 +3066,6 @@ class KeyboardActionHandler(
                         query = query ?: "",
                         searchProvider = searchProvider,
                         navigating = navigating,
-                        searchFocusContainer = searchFocusContainer,
                     ).also {
                         success = it
                     }
