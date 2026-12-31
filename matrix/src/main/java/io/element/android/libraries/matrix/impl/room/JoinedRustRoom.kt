@@ -187,9 +187,9 @@ class JoinedRustRoom(
             val powerLevelChanges = roomInfoFlow.map { it.roomPowerLevels }.distinctUntilChanged()
             val membershipChanges = liveTimeline.membershipChangeEventReceived.onStart { emit(Unit) }
             combine(membershipChanges, powerLevelChanges) { _, _ -> }
+                // Skip initial one
+                .drop(1)
         }
-            // Skip initial one
-            .drop(1)
             // The new events should already be in the SDK cache, no need to fetch them from the server
             .onEach { baseRoom.roomMemberListFetcher.fetchRoomMembers(source = RoomMemberListFetcher.Source.CACHE) }
             .launchIn(roomCoroutineScope)
