@@ -15,16 +15,15 @@ import chat.schildi.revenge.model.RoomActionProvider
 import chat.schildi.revenge.model.UserSearchProvider
 import chat.schildi.revenge.model.asCheckpointLoadState
 import chat.schildi.revenge.model.asCheckpointLoadedOrFailed
+import chat.schildi.revenge.model.roomMemberPermissionsFlow
 import chat.schildi.revenge.util.flowClosable
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.core.UserId
-import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.RoomInfo
 import io.element.android.libraries.matrix.api.room.RoomMember
 import io.element.android.libraries.matrix.api.room.RoomMembersState
 import io.element.android.libraries.matrix.api.room.RoomMembershipState
-import io.element.android.libraries.matrix.api.room.powerlevels.permissionsFlow
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toPersistentHashMap
@@ -34,7 +33,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -58,13 +56,6 @@ data class RoomMemberItem(
     override val membership: RoomMembershipState
         get() = value.membership
 }
-
-data class RoomMemberListPermissions(
-    val ownPowerLevel: Long,
-    val canInvite: Boolean,
-    val canKick: Boolean,
-    val canBan: Boolean,
-)
 
 class RoomMemberListViewModel(
     override val sessionId: SessionId,
@@ -148,23 +139,11 @@ class RoomMemberListViewModel(
         members?.associateBy { it.userId }?.toPersistentHashMap()
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    val roomPermissions = combine(
-        roomFlow,
-        roomMembersById.map { it?.get(sessionId)?.powerLevel }.distinctUntilChanged(),
-    ) { room, ownPowerLevel ->
-        Pair(room as? JoinedRoom, ownPowerLevel)
-    }.flatMapLatest { [room, ownPowerLevel] ->
-        ownPowerLevel ?: return@flatMapLatest flowOf(null)
-        room?.permissionsFlow(null) {
-            RoomMemberListPermissions(
-                ownPowerLevel = ownPowerLevel,
-                canInvite = it.canOwnUserInvite(),
-                canKick = it.canOwnUserKick(),
-                canBan = it.canOwnUserBan(),
-            )
-        } ?: flowOf(null)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val roomPermissions = roomMemberPermissionsFlow(
+        sessionId = sessionId,
+        room = roomFlow,
+        roomMembersById = roomMembersById,
+    ).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     override val userSearchProvider = UserSearchProvider(
         sessionIds = flowOf(listOf(sessionId)),

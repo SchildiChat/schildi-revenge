@@ -90,6 +90,7 @@ import chat.schildi.revenge.model.PendingGlobalActions
 import chat.schildi.revenge.model.PendingShare
 import chat.schildi.revenge.model.RevengeRoomListDataSource
 import chat.schildi.revenge.model.RoomActionProvider
+import chat.schildi.revenge.model.roomMemberPermissionsFlow
 import chat.schildi.revenge.model.RoomFeatures.allowRoomMentions
 import chat.schildi.revenge.model.RoomFeatures.toSupportedMarkdownFeatures
 import chat.schildi.revenge.model.SharedFile
@@ -1004,6 +1005,12 @@ class ConversationViewModel(
     val roomMembersById = roomMembers.map {
         it.associateBy { it.userId }.toPersistentHashMap()
     }.stateIn(viewModelScope, SharingStarted.Lazily, persistentHashMapOf())
+
+    val roomMemberPermissions = roomMemberPermissionsFlow(
+        sessionId = sessionId,
+        room = joinedRoom,
+        roomMembersById = roomMembersById,
+    ).stateIn(viewModelScope, SharingStarted.Lazily, null)
 
     private val imagePackProvider = ImagePackProvider(sessionId, roomId, viewModelScope)
     val imagePacks = imagePackProvider.imagePacks.stateIn(viewModelScope, SharingStarted.Eagerly, null)

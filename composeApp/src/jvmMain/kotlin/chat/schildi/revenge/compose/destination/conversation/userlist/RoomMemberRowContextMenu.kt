@@ -16,8 +16,8 @@ import chat.schildi.revenge.compose.components.isAllowed
 import chat.schildi.revenge.config.keybindings.Action
 import chat.schildi.revenge.config.keybindings.DestinationEnum
 import chat.schildi.revenge.model.PendingAction
+import chat.schildi.revenge.model.RoomMemberPermissions
 import chat.schildi.revenge.model.userlist.RoomMemberItem
-import chat.schildi.revenge.model.userlist.RoomMemberListPermissions
 import chat.schildi.revenge.model.userlist.UserListItem
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
@@ -30,13 +30,15 @@ import shire.res.generated.resources.action_ban
 import shire.res.generated.resources.action_invite
 import shire.res.generated.resources.action_kick
 import shire.res.generated.resources.action_unban
+import shire.res.generated.resources.action_view_profile
 import shire.res.generated.resources.action_view_user
 
 @Composable
 fun UserListItem.contextMenu(
     sessionId: SessionId,
     roomId: RoomId,
-    permissions: RoomMemberListPermissions?,
+    permissions: RoomMemberPermissions?,
+    isSubmenu: Boolean = false,
 ): ImmutableList<ContextMenuEntry> {
     val roomMember = (this as? RoomMemberItem)?.value
     val canInvite = permissions?.canInvite == true && when (membership) {
@@ -58,13 +60,19 @@ fun UserListItem.contextMenu(
             actionArgs = persistentListOf(userId.value),
             enabled = PendingAction.UserInvite(sessionId, roomId, userId).isAllowed(),
             keyboardShortcut = Key.I,
+            dismissParentsOnAutoClose = isSubmenu,
         ).takeIf { canInvite },
         ContextMenuActionEntry(
-            Res.string.action_view_user.toStringHolder(),
+            if (isSubmenu) {
+                Res.string.action_view_profile.toStringHolder()
+            } else {
+                Res.string.action_view_user.toStringHolder()
+            },
             rememberVectorPainter(Icons.Default.Person),
             Action.Navigation.NavigateAuto,
-            actionArgs = persistentListOf(DestinationEnum.UserDetails.destName, sessionId.value, userId.value),
+            actionArgs = persistentListOf(DestinationEnum.UserDetails.destName, sessionId.value, userId.value, roomId.value),
             keyboardShortcut = Key.U,
+            dismissParentsOnAutoClose = isSubmenu,
         ),
         ContextMenuActionEntry(
             Res.string.action_kick.toStringHolder(),
@@ -73,6 +81,7 @@ fun UserListItem.contextMenu(
             actionArgs = persistentListOf(userId.value),
             critical = true,
             keyboardShortcut = Key.K,
+            dismissParentsOnAutoClose = isSubmenu,
         ).takeIf {
             canKick && (membership == RoomMembershipState.JOIN ||
                     membership == RoomMembershipState.KNOCK ||
@@ -85,6 +94,7 @@ fun UserListItem.contextMenu(
             actionArgs = persistentListOf(userId.value),
             critical = true,
             keyboardShortcut = Key.B,
+            dismissParentsOnAutoClose = isSubmenu,
         ).takeIf { canBan && membership != RoomMembershipState.BAN },
         ContextMenuActionEntry(
             Res.string.action_unban.toStringHolder(),
@@ -93,6 +103,7 @@ fun UserListItem.contextMenu(
             actionArgs = persistentListOf(userId.value),
             critical = true,
             keyboardShortcut = Key.B,
+            dismissParentsOnAutoClose = isSubmenu,
         ).takeIf { canKick && canBan && membership == RoomMembershipState.BAN },
     ).toPersistentList()
 }

@@ -5,8 +5,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import chat.schildi.revenge.model.RoomMemberPermissions
 import chat.schildi.revenge.model.userlist.RoomMemberItem
-import chat.schildi.revenge.model.userlist.RoomMemberListPermissions
 import chat.schildi.revenge.model.userlist.RoomMemberListViewModel
 import chat.schildi.revenge.model.userlist.UserListItem
 import chat.schildi.revenge.plaintext.RoomMembershipFormat
@@ -18,7 +18,7 @@ import io.element.android.libraries.matrix.api.room.RoomMembershipState
 fun RoomMemberRow(
     item: UserListItem,
     viewModel: RoomMemberListViewModel,
-    permissions: RoomMemberListPermissions?,
+    permissions: RoomMemberPermissions?,
     modifier: Modifier = Modifier,
     showJoined: Boolean = false,
 ) {
