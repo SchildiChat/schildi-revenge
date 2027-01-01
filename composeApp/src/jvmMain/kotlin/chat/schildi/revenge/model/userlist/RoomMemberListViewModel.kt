@@ -147,13 +147,15 @@ class RoomMemberListViewModel(
         roomMembersById = roomMembersById,
     ).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    override val userSearchProvider = UserSearchProvider(
+    val userSearchProvider = UserSearchProvider(
         sessionIds = flowOf(listOf(sessionId)),
         scope = viewModelScope,
         knownUsersFromContext = roomMembers.map { members ->
             members?.map { UserSearchResult(sessionId, it.toMatrixUser()) }.orEmpty()
         },
     )
+
+    override val nestedSearchProviders = listOf(userSearchProvider)
 
     val userSearchState = combine(
         userSearchProvider.state,

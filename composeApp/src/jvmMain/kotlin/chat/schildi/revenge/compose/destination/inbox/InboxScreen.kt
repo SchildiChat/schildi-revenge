@@ -109,6 +109,8 @@ fun InboxScreen(
     // Filters that should reset list state
     val searchQuery = LocalKeyboardActionHandler.current.searchQueryForDestination(viewModel)
     val userSearchQuery = LocalKeyboardActionHandler.current.searchQueryForDestination(viewModel.userSearchProvider)
+    val publicRoomSearchQuery = LocalKeyboardActionHandler.current.searchQueryForDestination(viewModel.publicRoomSearchProvider)
+    val isNestedSearchActive = userSearchQuery != null || publicRoomSearchQuery != null
     val accounts = viewModel.accounts.collectAsState().value
     val accountsSorted = viewModel.accountsSorted.collectAsState().value
     val accountUnreadCounts = viewModel.accountUnreadCounts.collectAsState().value
@@ -133,12 +135,22 @@ fun InboxScreen(
         destination,
         userSearchQuery,
     )
+    val publicRoomSearchListState = rememberLazyListStateKeyed(
+        destination,
+        publicRoomSearchQuery,
+    )
 
     val drafts by DraftRepo.threadsWithDrafts.collectAsState(persistentMapOf())
     FocusContainer(
         LocalSearchProvider provides viewModel,
         LocalKeyboardActionProvider provides viewModel.hierarchicalKeyboardActionProvider(),
-        LocalListActionProvider provides rememberListActions(if (userSearchQuery == null) listState else userSearchListState),
+        LocalListActionProvider provides rememberListActions(
+            when {
+                userSearchQuery != null -> userSearchListState
+                publicRoomSearchQuery != null -> publicRoomSearchListState
+                else -> listState
+            }
+        ),
         modifier = modifier.windowInsetsPadding(
             WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         ),
@@ -158,7 +170,7 @@ fun InboxScreen(
                 val dmsByHeroes = viewModel.dmsByHeroes.collectAsState().value
                 val needsAccountDisambiguation = (accountsSorted?.count { it.isCurrentlyVisible } ?: 0) > 1
 
-                val showSpaceUi = viewModel.showSpaceUi.collectAsState().value && userSearchQuery == null
+                val showSpaceUi = viewModel.showSpaceUi.collectAsState().value && !isNestedSearchActive
                 val spaceSwipeState = rememberSpaceSwipeState()
                 val spaceSelectionState = spaces.toSelectionState(spaceSelection)
 
@@ -219,7 +231,7 @@ fun InboxScreen(
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (userSearchQuery != null) {
+                    if (isNestedSearchActive) {
                         Column(contentModifier.fillMaxSize()) {
                             if (!accountsSorted.isNullOrEmpty()) {
                                 AccountSelectorRow(
@@ -230,15 +242,27 @@ fun InboxScreen(
                                     allowHideMultiAccountSelector = false,
                                 )
                             }
-                            InboxUserSearchResults(
-                                viewModel = viewModel,
-                                searchQuery = userSearchQuery,
-                                listState = userSearchListState,
-                                needsAccountDisambiguation = needsAccountDisambiguation,
-                                accounts = accounts,
-                                accountsSorted = accountsSorted,
-                                modifier = Modifier.fillMaxSize(),
-                            )
+                            if (userSearchQuery != null) {
+                                InboxUserSearchResults(
+                                    viewModel = viewModel,
+                                    searchQuery = userSearchQuery,
+                                    listState = userSearchListState,
+                                    needsAccountDisambiguation = needsAccountDisambiguation,
+                                    accounts = accounts,
+                                    accountsSorted = accountsSorted,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            } else if (publicRoomSearchQuery != null) {
+                                PublicRoomSearchResults(
+                                    viewModel = viewModel,
+                                    searchQuery = publicRoomSearchQuery,
+                                    listState = publicRoomSearchListState,
+                                    needsAccountDisambiguation = needsAccountDisambiguation,
+                                    accounts = accounts,
+                                    accountsSorted = accountsSorted,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
                         }
                     } else if (rooms.isNullOrEmpty()) {
                         Column(contentModifier.fillMaxSize()) {

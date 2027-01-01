@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.PersonSearch
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -29,6 +30,7 @@ import io.element.android.libraries.matrix.api.core.SessionId
 import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.stringResource
 import shire.res.generated.resources.Res
+import shire.res.generated.resources.action_find_public_rooms
 import shire.res.generated.resources.action_find_users
 import shire.res.generated.resources.action_new_room
 import shire.res.generated.resources.app_title_short
@@ -55,7 +57,13 @@ fun InboxTopNavigation(
                             Res.string.action_find_users.toStringHolder(),
                             rememberVectorPainter(Icons.Default.PersonSearch),
                             Action.Global.SearchUsers,
-                            keyboardShortcut = Key.F,
+                            keyboardShortcut = Key.U,
+                        ),
+                        ContextMenuActionEntry(
+                            Res.string.action_find_public_rooms.toStringHolder(),
+                            rememberVectorPainter(Icons.Default.Public),
+                            Action.Inbox.SearchPublicRooms,
+                            keyboardShortcut = Key.P,
                         ),
                         ContextMenuCallbackEntry(
                             Res.string.action_new_room.toStringHolder(),
@@ -70,7 +78,7 @@ fun InboxTopNavigation(
                 ) { openContextMenu ->
                     TopNavigationIcon(
                         Icons.Default.Add,
-                        stringResource(Res.string.create_room),
+                        stringResource(Res.string.action_new_room),
                         modifier = Modifier.keyFocusable(
                             FocusRole.SHADOW_ITEM,
                             id = focusId,

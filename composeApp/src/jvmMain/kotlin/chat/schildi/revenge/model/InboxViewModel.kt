@@ -17,6 +17,7 @@ import chat.schildi.revenge.actions.FlatMergedKeyboardActionProvider
 import chat.schildi.revenge.actions.KeyboardActionProvider
 import chat.schildi.revenge.actions.execute
 import chat.schildi.revenge.actions.launchActionAsync
+import chat.schildi.revenge.actions.orActionInapplicable
 import chat.schildi.revenge.actions.orActionValidationError
 import chat.schildi.revenge.actions.toActionResult
 import chat.schildi.revenge.compose.destination.inbox.isInvite
@@ -44,6 +45,7 @@ import chat.schildi.revenge.util.combine
 import chat.schildi.revenge.util.throttleLatest
 import co.touchlab.kermit.Logger
 import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.matrix.api.core.RoomAlias
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.core.UserId
@@ -410,12 +412,21 @@ class InboxViewModel(
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Lazily, null)
 
-    override val userSearchProvider = UserSearchProvider(
-        sessionIds = accountsSorted.map { accounts ->
-            accounts?.filter { it.isCurrentlyVisible }?.map { it.sessionId }.orEmpty()
-        },
+    private val visibleSessionIds = accountsSorted.map { accounts ->
+        accounts?.filter { it.isCurrentlyVisible }?.map { it.sessionId }.orEmpty()
+    }
+
+    val userSearchProvider = UserSearchProvider(
+        sessionIds = visibleSessionIds,
         scope = viewModelScope,
     )
+
+    val publicRoomSearchProvider = PublicRoomSearchProvider(
+        sessionIds = visibleSessionIds,
+        scope = viewModelScope,
+    )
+
+    override val nestedSearchProviders = listOf(userSearchProvider, publicRoomSearchProvider)
 
     val accountUnreadCounts = spaceAggregationDataSource.state.map {
         it.enrichedSpaces?.mapNotNull {
@@ -674,6 +685,10 @@ class InboxViewModel(
                     ActionResult.Inapplicable
                 }
             }
+
+            Action.Inbox.SearchPublicRooms -> {
+                startSearch(publicRoomSearchProvider).orActionInapplicable()
+            }
         }
     }
 
@@ -893,12 +908,16 @@ class InboxViewModel(
     fun getKeyboardActionProviderForRoom(
         sessionId: SessionId,
         roomId: RoomId,
-        isInvite: Boolean
+        isInvite: Boolean,
+        isJoined: Boolean = !isInvite,
+        alias: RoomAlias? = null,
     ): KeyboardActionProvider<Action.Room> {
         return RoomActionProvider(
             sessionId = sessionId,
             roomId = roomId,
+            alias = alias,
             isInvite = isInvite,
+            isJoined = isJoined,
             peekClient = { UiState.currentClientFor(sessionId) },
             peekRoom = null,
         )

@@ -182,6 +182,7 @@ sealed interface Action {
         )),
         SetSpaceExpanded(args = listOf(ActionArgumentOptional(ActionArgumentPrimitive.Boolean))),
         ToggleSpaceExpanded,
+        SearchPublicRooms(aliases = listOf("searchPublicRooms", "viewRoomDirectory")),
     }
     enum class Conversation(
         override val aliases: kotlin.collections.List<String> = emptyList(),

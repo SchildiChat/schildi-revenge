@@ -38,6 +38,7 @@ import chat.schildi.revenge.DestinationStateHolder
 import chat.schildi.revenge.UiState
 import chat.schildi.revenge.compose.focus.FocusParent
 import chat.schildi.revenge.compose.search.SearchProvider
+import chat.schildi.revenge.compose.search.isOrContains
 import chat.schildi.revenge.Destination
 import chat.schildi.revenge.DestinationState
 import chat.schildi.revenge.GlobalActionsScope
@@ -516,7 +517,7 @@ class KeyboardActionHandler(
 
     @Composable
     fun activeSearchProviderFor(baseSearchProvider: SearchProvider) = globalSearchProvider.collectAsState().value?.takeIf {
-        it == baseSearchProvider || it == baseSearchProvider.userSearchProvider
+        baseSearchProvider.isOrContains(it)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -1109,9 +1110,7 @@ class KeyboardActionHandler(
 
     private fun focusSearchResults(searchProvider: SearchProvider, position: Offset) {
         focusableTargets.values.filter {
-            val itemSearchProvider = it.actions?.searchProvider
-            it.role in FOCUSABLE_LIST_ITEMS &&
-                    (itemSearchProvider == searchProvider || itemSearchProvider?.userSearchProvider == searchProvider)
+            it.role in FOCUSABLE_LIST_ITEMS && it.actions?.searchProvider?.isOrContains(searchProvider) == true
         }.minByOrNull {
             distanceToRect(it.coordinates, position)
         }?.focusRequester?.requestFocus()
@@ -1396,6 +1395,8 @@ class KeyboardActionHandler(
         }
         override fun closeWindow() = this@KeyboardActionHandler.closeWindow()
         override fun closeDestination(): Boolean = destinationStateHolder?.closeScreen(this@KeyboardActionHandler) ?: closeWindow()
+        override fun startSearch(searchProvider: SearchProvider): Boolean =
+            this@KeyboardActionHandler.startSearch(searchProvider, focused())
         override fun clearSearch(): Boolean = this@KeyboardActionHandler.clearSearch()
         override fun executeAction(action: InteractionAction) = this@KeyboardActionHandler.executeAction(action, destinationStateHolder)
         override val focused = focused
@@ -2114,22 +2115,13 @@ class KeyboardActionHandler(
                     }
                 }
                 Action.Global.SearchUsers -> {
-                    val previousSearch = mode.value.asSearchMode()?.takeIf {
-                        it.searchProvider is UserSearchProvider || it.searchProvider.userSearchProvider != null
-                    }
-                    val focused = context.focused()
-                    val searchProvider = previousSearch?.searchProvider ?: focused?.actions?.searchProvider
-                    val userSearchProvider = searchProvider as? UserSearchProvider
-                        ?: searchProvider?.userSearchProvider
-                        ?: return ActionResult.Inapplicable
-                    handleSearchUpdate(
-                        previousSearch?.query ?: "",
-                        userSearchProvider,
-                        navigating = false,
-                    ) {
-                        it.searchProvider.onSearchEnter(it.query)
-                        focusByRole(FocusRole.SEARCH_BAR)
-                    }.orActionInapplicable()
+                    val userSearchProvider = listOfNotNull(
+                        mode.value.asSearchMode()?.searchProvider,
+                        context.focused()?.actions?.searchProvider,
+                    ).firstNotNullOfOrNull {
+                        it as? UserSearchProvider ?: it.nestedSearchProviders.filterIsInstance<UserSearchProvider>().firstOrNull()
+                    } ?: return ActionResult.Inapplicable
+                    context.startSearch(userSearchProvider).orActionInapplicable()
                 }
                 Action.Global.Command -> {
                     val currentMode = mode.value
@@ -3015,6 +3007,17 @@ class KeyboardActionHandler(
         handleSearchUpdate(query, searchProvider, navigating = true) {
             it.searchProvider.onSearchEnter(it.query)
             focusSearchResults(it.searchProvider, Offset.Zero)
+        }
+    }
+
+    private fun startSearch(searchProvider: SearchProvider, focused: FocusTarget?): Boolean {
+        val previousSearch = mode.value.asSearchMode()?.takeIf {
+            it.searchProvider.isOrContains(searchProvider) ||
+                    focused?.actions?.searchProvider?.isOrContains(it.searchProvider) == true
+        }
+        return handleSearchUpdate(previousSearch?.query ?: "", searchProvider, navigating = false) {
+            it.searchProvider.onSearchEnter(it.query)
+            focusByRole(FocusRole.SEARCH_BAR)
         }
     }
 
@@ -4056,6 +4059,7 @@ interface ActionContext {
     suspend fun onAsyncActionResult(result: ActionResult)
     fun closeWindow(): Boolean
     fun closeDestination(): Boolean
+    fun startSearch(searchProvider: SearchProvider): Boolean
     fun clearSearch(): Boolean
     fun executeAction(action: InteractionAction): Boolean
     val currentDestinationType: DestinationEnum?

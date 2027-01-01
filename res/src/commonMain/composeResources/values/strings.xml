@@ -201,6 +201,7 @@
     <string name="action_load_event_source_into_composer">Compose from source</string>
     <string name="action_create">Create</string>
     <string name="action_find_users">Find users</string>
+    <string name="action_find_public_rooms">Find public rooms</string>
     <string name="action_new_room">New room</string>
     <string name="action_invite_users">Invite users</string>
     <string name="action_invite">Invite</string>
@@ -268,6 +269,7 @@
     <string name="hint_recovery_key">Recovery key</string>
     <string name="hint_search">Search</string>
     <string name="hint_search_users">Search users</string>
+    <string name="hint_search_public_rooms">Search public rooms</string>
     <string name="hint_command">Command</string>
     <string name="hint_settings">Settings</string>
     <string name="hint_composer_text">Message</string>
@@ -823,6 +825,8 @@
     <string name="empty_screen_placeholder_search">No search results</string>
     <string name="empty_screen_placeholder_search_in_progress">Searching...</string>
     <string name="empty_screen_placeholder_search_users">Search users by name or ID</string>
+    <string name="empty_screen_placeholder_public_rooms">No known public rooms</string>
+    <string name="empty_screen_placeholder_public_rooms_failed">Failed to load public rooms</string>
     <string name="empty_screen_placeholder_space">Selected space is empty</string>
     <string name="empty_screen_placeholder_inbox">No chats yet</string>
     <string name="empty_screen_placeholder_room_members">No known room members</string>
