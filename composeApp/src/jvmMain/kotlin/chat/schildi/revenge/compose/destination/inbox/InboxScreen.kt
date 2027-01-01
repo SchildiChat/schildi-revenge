@@ -236,6 +236,7 @@ fun InboxScreen(
                                 listState = userSearchListState,
                                 needsAccountDisambiguation = needsAccountDisambiguation,
                                 accounts = accounts,
+                                accountsSorted = accountsSorted,
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }

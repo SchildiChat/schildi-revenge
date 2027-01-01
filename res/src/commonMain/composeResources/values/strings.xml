@@ -141,6 +141,7 @@
     <string name="action_vote">Vote</string>
     <string name="action_end_poll">End poll</string>
     <string name="action_view">View</string>
+    <string name="action_view_as">View as %1$s</string>
     <string name="action_view_reactions">View reactions</string>
     <string name="action_view_read_receipts">View read receipts</string>
     <string name="action_view_user">View user</string>
