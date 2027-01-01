@@ -13,6 +13,7 @@ import chat.schildi.revenge.model.LoadCheckPoint
 import chat.schildi.revenge.model.LoadStateHolder
 import chat.schildi.revenge.model.RoomActionProvider
 import chat.schildi.revenge.model.UserSearchProvider
+import chat.schildi.revenge.model.UserSearchResult
 import chat.schildi.revenge.model.asCheckpointLoadState
 import chat.schildi.revenge.model.asCheckpointLoadedOrFailed
 import chat.schildi.revenge.model.roomMemberPermissionsFlow
@@ -24,6 +25,7 @@ import io.element.android.libraries.matrix.api.room.RoomInfo
 import io.element.android.libraries.matrix.api.room.RoomMember
 import io.element.android.libraries.matrix.api.room.RoomMembersState
 import io.element.android.libraries.matrix.api.room.RoomMembershipState
+import io.element.android.libraries.matrix.api.room.toMatrixUser
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toPersistentHashMap
@@ -148,6 +150,9 @@ class RoomMemberListViewModel(
     override val userSearchProvider = UserSearchProvider(
         sessionIds = flowOf(listOf(sessionId)),
         scope = viewModelScope,
+        knownUsersFromContext = roomMembers.map { members ->
+            members?.map { UserSearchResult(sessionId, it.toMatrixUser()) }.orEmpty()
+        },
     )
 
     val userSearchState = combine(
@@ -155,7 +160,9 @@ class RoomMemberListViewModel(
         roomMembersById,
     ) { state, membersById ->
         state?.map { membersById?.get(it.userId)?.let(::RoomMemberItem) ?: it }
-    }.stateIn(viewModelScope, SharingStarted.Lazily, null)
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.Lazily, null)
 
     override val userIdInRoomSuggestions = userIdInRoomSuggestionsFlow()
 

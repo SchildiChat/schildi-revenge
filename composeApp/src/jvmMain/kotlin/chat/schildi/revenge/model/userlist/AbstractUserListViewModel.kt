@@ -28,6 +28,11 @@ interface UserListItem {
     val membership: RoomMembershipState?
 }
 
+fun UserListItem.matchesSearch(lowercaseSearchTerm: String): Boolean {
+    return displayName?.lowercase()?.contains(lowercaseSearchTerm) == true ||
+            userId.value.lowercase().contains(lowercaseSearchTerm)
+}
+
 data class FilteredUserList<T : UserListItem>(
     val items: ImmutableList<T>,
     val searchTerm: String?,
@@ -68,10 +73,7 @@ abstract class AbstractUserListViewModel<T: UserListItem>: ViewModel(), SearchPr
     open fun getItemActionHandler(userId: UserId, membership: RoomMembershipState?): KeyboardActionProvider<*> =
         UserActionProvider(sessionId, userId, roomId, membership)
 
-    open fun searchMatches(item: T, lowercaseSearchTerm: String): Boolean {
-        return item.displayName?.lowercase()?.contains(lowercaseSearchTerm) == true ||
-                item.userId.value.lowercase().contains(lowercaseSearchTerm)
-    }
+    open fun searchMatches(item: T, lowercaseSearchTerm: String): Boolean = item.matchesSearch(lowercaseSearchTerm)
 
     override fun onSearchType(query: String) {
         searchTerm.value = query

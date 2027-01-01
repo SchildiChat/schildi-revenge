@@ -161,6 +161,31 @@ class RoomListDataSource(
             replay = 1,
         )
 
+    val dmContacts = allRooms.map {
+        it.mapNotNull { room ->
+            if (room.summary.isDm) {
+                room.summary.info.heroes
+                    .filter { it.userId != room.sessionId }
+                    .takeIf { it.size == 1 }
+                    ?.firstOrNull()?.let { user ->
+                        ScopedUser(room.sessionId, user)
+                    }
+            } else {
+                null
+            }
+        }.distinctBy { Pair(it.sessionId, it.user.userId) }
+    }
+        .distinctUntilChanged()
+        .flowOn(Dispatchers.Default)
+        .shareIn(
+            scope = scope,
+            started = SharingStarted.WhileSubscribed(
+                stopTimeoutMillis = 5_000,
+                replayExpirationMillis = Long.MAX_VALUE,
+            ),
+            replay = 1,
+        )
+
     fun cachedRoom(sessionId: SessionId, roomId: RoomId) = measureTimedValue {
         allRooms.replayCache.lastOrNull()?.find {
             it.sessionId == sessionId && it.summary.roomId == roomId

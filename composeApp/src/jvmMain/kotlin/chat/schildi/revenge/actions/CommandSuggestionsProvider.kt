@@ -130,25 +130,16 @@ class CommandSuggestionsProvider(
         .flowOn(Dispatchers.IO)
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
-    private val scopedUserIdDmsSuggestions = roomListDataSource.allRooms.map {
-        it.mapNotNull { room ->
-            if (room.summary.isDm) {
-                room.summary.info.heroes
-                    .filter { it.userId != room.sessionId }
-                    .takeIf { it.size == 1 }
-                    ?.firstOrNull()?.let { user ->
-                        Pair(
-                            room.sessionId,
-                            CommandSuggestion(
-                                user.userId.value,
-                                user.displayName?.toStringHolder(),
-                            )
-                        )
-                    }
-            } else {
-                null
-            }
-        }.distinct()
+    private val scopedUserIdDmsSuggestions = roomListDataSource.dmContacts.map {
+        it.map { contact ->
+            Pair(
+                contact.sessionId,
+                CommandSuggestion(
+                    contact.user.userId.value,
+                    contact.user.displayName?.toStringHolder(),
+                )
+            )
+        }
     }
         .flowOn(Dispatchers.IO)
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
