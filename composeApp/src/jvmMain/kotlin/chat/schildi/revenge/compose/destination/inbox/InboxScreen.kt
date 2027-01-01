@@ -227,6 +227,7 @@ fun InboxScreen(
                                     accounts = accountsSorted,
                                     unreadCounts = accountUnreadCounts,
                                     modifier = Modifier.padding(vertical = Dimens.listPadding),
+                                    allowHideMultiAccountSelector = false,
                                 )
                             }
                             InboxUserSearchResults(

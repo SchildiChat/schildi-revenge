@@ -92,8 +92,9 @@ fun AccountSelectorRow(
     accounts: ImmutableList<InboxAccount>,
     unreadCounts: ImmutableMap<SessionId, SpaceAggregationDataSource.SpaceUnreadCounts>,
     modifier: Modifier = Modifier,
+    allowHideMultiAccountSelector: Boolean = ScPrefs.HIDE_ACCOUNT_SELECTOR.value(),
 ) {
-    val shouldHideSelectorRow = (ScPrefs.HIDE_ACCOUNT_SELECTOR.value() || accounts.size == 1) &&
+    val shouldHideSelectorRow = (allowHideMultiAccountSelector || accounts.size == 1) &&
             accounts.all { it.canHideSelector }
     AnimatedVisibility(
         visible = !shouldHideSelectorRow,
