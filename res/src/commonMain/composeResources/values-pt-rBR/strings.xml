@@ -450,4 +450,11 @@
     <string name="action_create_dm">Criar MD</string>
     <string name="pref_error_send_on_unverified_device_title">Erro envia no dispositivo não verificado</string>
     <string name="pref_error_send_on_unverified_device_summary">Não permitir envio de mensagens criptografadas enquanto você tem dispositivos não verificados, em vez de apenas silenciosamente excluí-los de chaves compartilhadas.</string>
+    <string name="action_view_edited_event_source">Visualizar fonte de evento editado</string>
+    <string name="action_copy_edited_event_source">Copiar fonte de evento editado</string>
+    <string name="action_reorder_spaces">Reordenar espaços</string>
+    <string name="action_reorder_accounts">Reordenar contas</string>
+    <string name="action_open_at_recent_messages">Abrir em mensagens recentes</string>
+    <string name="action_reorder_space_children">Reordenar filhos de espaço</string>
+    <string name="action_reorder_space">Reordenar espaço</string>
 </resources>
