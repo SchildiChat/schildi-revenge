@@ -13,6 +13,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType.Companion.KeyDown
 import androidx.compose.ui.input.key.KeyEventType.Companion.KeyUp
+import androidx.compose.ui.input.key.KeyEventType.Companion.Unknown
 import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isShiftPressed
@@ -76,6 +77,8 @@ import chat.schildi.revenge.config.keybindings.DestinationEnum
 import chat.schildi.revenge.config.keybindings.KeyMapped
 import chat.schildi.revenge.config.keybindings.KeyTrigger
 import chat.schildi.revenge.config.keybindings.KeybindingConfig
+import chat.schildi.revenge.config.keybindings.ReservedSearchKeys
+import chat.schildi.revenge.config.keybindings.ReservedTextFieldCtrlKeys
 import chat.schildi.revenge.config.keybindings.SpaceCatchAllInviteMode
 import chat.schildi.revenge.config.keybindings.SpaceCatchAllMode
 import chat.schildi.revenge.config.keybindings.findAll
@@ -530,6 +533,8 @@ class KeyboardActionHandler(
     private val focusableTargets = ConcurrentHashMap<Uuid, FocusTarget>()
 
     private val pendingKeyTriggersInAction = ConcurrentHashMap<KeyTrigger, Unit>()
+    // Set after consuming a key down, since AWT still sends its character to text fields as a separate KEY_TYPED event
+    private var consumeNextTypedEvent = false
 
     init {
         UiState.globalMessageBoard.onEach { globalMessages ->
@@ -865,6 +870,15 @@ class KeyboardActionHandler(
     }
 
     fun onPreviewKeyEvent(event: KeyEvent, isVirtual: Boolean): Boolean {
+        if (event.type == Unknown) {
+            return consumeNextTypedEvent
+        }
+        val consumed = handlePreviewKeyEvent(event, isVirtual)
+        consumeNextTypedEvent = consumed && event.type == KeyDown
+        return consumed
+    }
+
+    private fun handlePreviewKeyEvent(event: KeyEvent, isVirtual: Boolean): Boolean {
         val key = event.layoutAwareKey
         val trigger = event.toTrigger(isVirtual) ?: return false
         val focused = currentFocused()
@@ -895,20 +909,7 @@ class KeyboardActionHandler(
                 val consumed = if (contextMenu != null) {
                     handleContextMenuEvent(key, contextMenuEntries, contextMenu.focusId, contextMenu.menuId)
                 } else when (val mode = mode.value) {
-                    is KeyboardActionMode.Navigation -> {
-                        val result = handleNavigationEvent(trigger, focused)
-                        if (result is ActionResult.Failure) {
-                            publishMessage(
-                                AppMessage(
-                                    result.message.toStringHolder(),
-                                    uniqueId = "actionError",
-                                    isError = true,
-                                )
-                            )
-                        }
-                        result is ActionResult.Actioned
-                    }
-
+                    is KeyboardActionMode.Navigation -> handleNavigationEventOrPublishError(trigger, focused)
                     is KeyboardActionMode.Search -> handleSearchEvent(trigger, focused, mode)
                     is KeyboardActionMode.Command -> handleCommandEvent(trigger, focused)
                 }
@@ -950,14 +951,38 @@ class KeyboardActionHandler(
         }
     }
 
+    private fun handleNavigationEventOrPublishError(key: KeyTrigger, focused: FocusTarget?): Boolean {
+        val result = handleNavigationEvent(key, focused)
+        if (result is ActionResult.Failure) {
+            publishMessage(
+                AppMessage(
+                    result.message.toStringHolder(),
+                    uniqueId = "actionError",
+                    isError = true,
+                )
+            )
+        }
+        return result is ActionResult.Actioned
+    }
+
     private fun handleSearchEvent(
         key: KeyTrigger,
         focused: FocusTarget?,
         mode: KeyboardActionMode.Search,
     ): Boolean {
-        // When navigating, prioritize other events over search events
-        if (mode.navigating) {
-            (handleNavigationEvent(key, focused) as? ActionResult.Actioned)?.let {
+        val isSearchBarActive = !mode.navigating || focused?.role == FocusRole.SEARCH_BAR
+        val isReservedKey = isSearchBarActive && key.ctrl &&
+                (key.rawKey.key in ReservedTextFieldCtrlKeys || key.rawKey.key in ReservedSearchKeys)
+        // When navigating, prioritize other events over search events.
+        // While searching, still allow ctrl-bindings that don't conflict with text editing.
+        if (!isReservedKey && (mode.navigating || key.ctrl)) {
+            // The global search bar lives outside the destination it searches
+            val target = if (focused?.role == FocusRole.SEARCH_BAR && focused.destination() == null) {
+                findSearchedDestination(mode.searchProvider) ?: focused
+            } else {
+                focused
+            }
+            if (handleNavigationEventOrPublishError(key, target)) {
                 return true
             }
         }
@@ -1106,6 +1131,11 @@ class KeyboardActionHandler(
         if (entry.autoCloseMenu) {
             dismissContextMenu(menuId, dismissParents = entry.dismissParentsOnAutoClose)
         }
+    }
+
+    private fun findSearchedDestination(searchProvider: SearchProvider) = focusableTargets.values.find {
+        it.role == FocusRole.DESTINATION_ROOT_CONTAINER &&
+                it.actions?.searchProvider?.isOrContains(searchProvider) == true
     }
 
     private fun focusSearchResults(searchProvider: SearchProvider, position: Offset) {

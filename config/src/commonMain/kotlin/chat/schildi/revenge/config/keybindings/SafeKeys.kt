@@ -30,3 +30,23 @@ val AllowedSingleLineTextFieldBindingKeys = listOf(
     Key.DirectionLeft,
     Key.DirectionRight,
 ) + AllowedTextFieldBindingKeys
+
+val ReservedTextFieldCtrlKeys = listOf(
+    Key.A,
+    Key.C,
+    Key.V,
+    Key.X,
+    Key.Y,
+    Key.Z,
+    Key.DirectionLeft,
+    Key.DirectionRight,
+    Key.MoveHome,
+    Key.MoveEnd,
+    Key.Backspace,
+    Key.Delete,
+)
+
+val ReservedSearchKeys = listOf(
+    Key.Escape,
+    Key.Enter,
+)
