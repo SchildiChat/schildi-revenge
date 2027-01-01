@@ -29,8 +29,8 @@ import io.element.android.libraries.matrix.api.core.SessionId
 import kotlinx.collections.immutable.persistentListOf
 import org.jetbrains.compose.resources.stringResource
 import shire.res.generated.resources.Res
-import shire.res.generated.resources.action_create_group_chat
 import shire.res.generated.resources.action_find_users
+import shire.res.generated.resources.action_new_room
 import shire.res.generated.resources.app_title_short
 import shire.res.generated.resources.create_room
 import shire.res.generated.resources.hint_settings
@@ -58,13 +58,13 @@ fun InboxTopNavigation(
                             keyboardShortcut = Key.F,
                         ),
                         ContextMenuCallbackEntry(
-                            Res.string.action_create_group_chat.toStringHolder(),
+                            Res.string.action_new_room.toStringHolder(),
                             rememberVectorPainter(Icons.Default.Group),
                             action = {
                                 destinationState.navigate(Destination.CreateRoom(preferredSessionId))
                                 ActionResult.Success()
                             },
-                            keyboardShortcut = Key.G,
+                            keyboardShortcut = Key.R,
                         ),
                     ),
                 ) { openContextMenu ->
