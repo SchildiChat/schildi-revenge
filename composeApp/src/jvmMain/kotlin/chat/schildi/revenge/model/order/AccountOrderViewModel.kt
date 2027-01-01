@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.stateIn
 
 class AccountOrderViewModel : OrderViewModel<SessionId>(saveNonSuspend = true) {
 
+    override val sessionId = null
     override val showsAvatars = true
 
     private val accounts = UiState.combinedSessions.flatMerge(

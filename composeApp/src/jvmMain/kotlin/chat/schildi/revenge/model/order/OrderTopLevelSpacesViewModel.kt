@@ -68,6 +68,7 @@ class OrderTopLevelSpacesViewModel : OrderViewModel<TopLevelSpaceOrderKey>(saveN
 
     private val log = Logger.withTag("OrderTopLevelSpaces")
 
+    override val sessionId = null
     override val showsAvatars = true
 
     private val spaces = combine(

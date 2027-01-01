@@ -49,7 +49,7 @@ import shire.res.generated.resources.failed_to_resolve_room
 import kotlin.collections.map
 
 class OrderSpaceChildrenViewModel(
-    val sessionId: SessionId,
+    override val sessionId: SessionId,
     val roomId: RoomId,
 ) : OrderViewModel<RoomId>(saveNonSuspend = false), TitleProvider {
 

@@ -161,6 +161,7 @@ private fun <T>ReorderableCollectionItemScope.OrderListRow(
     val keyboardActionProvider = remember(viewModel, item) {
         viewModel.getItemKeyboardActionProvider(item)
     }
+    val showDevInfos = ScPrefs.SHOW_DEV_INFOS.value()
     Row(
         modifier.fillMaxWidth()
             .keyFocusable(
@@ -213,30 +214,30 @@ private fun <T>ReorderableCollectionItemScope.OrderListRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-        }
-        if (ScPrefs.SHOW_DEV_INFOS.value()) {
-            Column(
-                Modifier.widthIn(max = 150.dp),
-                horizontalAlignment = Alignment.End,
+            if (showDevInfos && item.sessionId != null &&
+                item.sessionId != viewModel.sessionId &&
+                item.sessionId.value != item.title.render() &&
+                item.sessionId.value != item.description?.render()
             ) {
-                if (item.sourceOrderKey != null) {
-                    Text(
-                        item.sourceOrderKey,
-                        color = MaterialTheme.scExposures.customEventHint,
-                        style = MaterialTheme.typography.bodyMediumEmphasized,
-                        maxLines = 1,
-                        overflow = TextOverflow.StartEllipsis,
-                    )
-                }
-                if (item.sessionId != null && item.sessionId.value != item.title.render() && item.sessionId.value != item.description?.render()) {
-                    Text(
-                        item.sessionId.value,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.MiddleEllipsis,
-                    )
-                }
+                Text(
+                    item.sessionId.value,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.MiddleEllipsis,
+                )
+            }
+        }
+        if (showDevInfos) {
+            if (item.sourceOrderKey != null) {
+                Text(
+                    item.sourceOrderKey,
+                    modifier = Modifier.widthIn(max = 150.dp),
+                    color = MaterialTheme.scExposures.customEventHint,
+                    style = MaterialTheme.typography.bodyMediumEmphasized,
+                    maxLines = 1,
+                    overflow = TextOverflow.StartEllipsis,
+                )
             }
         }
         Icon(

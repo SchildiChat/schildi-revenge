@@ -55,6 +55,7 @@ abstract class OrderViewModel<T>(
     private val isDragInProgress = MutableStateFlow(false)
     private val moveSignals = MutableSharedFlow<Unit>(replay = 1)
 
+    abstract val sessionId: SessionId?
     abstract val showsAvatars: Boolean
 
     suspend fun observePendingChangesForAutoSave(context: ActionContext) {
