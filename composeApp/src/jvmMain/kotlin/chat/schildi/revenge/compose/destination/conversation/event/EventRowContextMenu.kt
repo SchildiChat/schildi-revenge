@@ -37,8 +37,8 @@ import chat.schildi.revenge.compose.components.keyboardShortcutFromIndex
 import chat.schildi.resources.toStringHolder
 import chat.schildi.revenge.compose.components.ContextMenuSubmenuEntry
 import chat.schildi.revenge.compose.components.KeyboardShortcutHighlightStrategy
-import chat.schildi.revenge.compose.destination.conversation.event.sender.LocalUserMenuContext
-import chat.schildi.revenge.compose.destination.conversation.event.sender.contextMenu
+import chat.schildi.revenge.compose.destination.conversation.LocalUserMenuContext
+import chat.schildi.revenge.compose.destination.conversation.contextMenu
 import chat.schildi.revenge.compose.focus.rememberFocusId
 import chat.schildi.revenge.config.keybindings.Action
 import chat.schildi.revenge.config.keybindings.DestinationEnum
@@ -116,7 +116,8 @@ fun EventTimelineItem.contextMenu(
     }
     val usesKeyboard = LocalKeyboardActionHandler.current.keyboardPrimaryWithoutSettingOverride.collectAsState().value
     val threadRootId = (threadInfo() as? EventThreadInfo.ThreadResponse)?.threadRootId?.value ?: eventId?.value
-    val userMenu = LocalUserMenuContext.current?.contextMenu(sender) ?: persistentListOf()
+    // User menu of size 1 contains only "View profile" action which we can show inline
+    val userMenu = LocalUserMenuContext.current?.contextMenu(sender)?.takeIf { it.size > 1 }
     return listOfNotNull(
         ContextMenuActionEntry(
             Res.string.action_download_and_open.toStringHolder(),
@@ -200,14 +201,16 @@ fun EventTimelineItem.contextMenu(
             Action.Navigation.NavigateAuto,
             actionArgs = persistentListOf(DestinationEnum.UserDetails.destName, sessionId.value, sender.value, roomId.value),
             keyboardShortcut = Key.U,
-        ).takeIf { usesKeyboard && userMenu.isEmpty() },
-        ContextMenuSubmenuEntry(
-            Res.string.action_user.toStringHolder(),
-            rememberVectorPainter(Icons.Default.Person),
-            rememberFocusId(),
-            userMenu,
-            keyboardShortcut = Key.U,
-        ).takeIf { userMenu.isNotEmpty() },
+        ).takeIf { usesKeyboard && userMenu == null },
+        userMenu?.let {
+            ContextMenuSubmenuEntry(
+                Res.string.action_user.toStringHolder(),
+                rememberVectorPainter(Icons.Default.Person),
+                rememberFocusId(),
+                userMenu,
+                keyboardShortcut = Key.U,
+            )
+        },
         ContextMenuActionEntry(
             Res.string.action_copy_body.toStringHolder(),
             rememberVectorPainter(Icons.Default.ContentCopy),

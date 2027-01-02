@@ -1,4 +1,4 @@
-package chat.schildi.revenge.compose.destination.conversation.event.sender
+package chat.schildi.revenge.compose.destination.conversation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
@@ -25,14 +25,11 @@ val LocalUserMenuContext = compositionLocalOf<UserMenuContext?> { null }
 
 @Composable
 fun UserMenuContext.contextMenu(userId: UserId): ImmutableList<ContextMenuEntry> {
-    val roomMember = roomMembersById[userId]
-    if (roomMember == null || permissions == null || !permissions.canKick && !permissions.canBan) {
-        return persistentListOf()
-    }
+    val roomMember = roomMembersById[userId] ?: return persistentListOf()
     return RoomMemberItem(roomMember).contextMenu(
         sessionId,
         roomId,
-        permissions.copy(canInvite = false),
+        permissions?.copy(canInvite = false),
         isSubmenu = true,
-    ).takeIf { it.size > 1 } ?: persistentListOf()
+    )
 }

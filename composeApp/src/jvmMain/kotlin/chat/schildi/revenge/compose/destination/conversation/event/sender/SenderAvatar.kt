@@ -17,6 +17,8 @@ import chat.schildi.revenge.compose.components.LocalSessionId
 import chat.schildi.revenge.compose.focus.keyFocusable
 import chat.schildi.resources.HardcodedStringHolder
 import chat.schildi.revenge.compose.components.WithContextMenu
+import chat.schildi.revenge.compose.destination.conversation.LocalUserMenuContext
+import chat.schildi.revenge.compose.destination.conversation.contextMenu
 import chat.schildi.revenge.compose.focus.rememberFocusId
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.media.MediaSource
@@ -56,14 +58,15 @@ fun SenderAvatar(
                     it.keyFocusable(
                         id = focusId,
                         actionProvider = actionProvider(
-                            primaryAction = openContextMenu ?: InteractionAction.Navigate(
+                            primaryAction = InteractionAction.Navigate(
                                 initialTitle = {
                                     HardcodedStringHolder(
                                         senderProfile.getDisplayName() ?: senderId.value
                                     )
                                 },
                                 buildDestination = { Destination.UserDetails(sessionId, senderId, roomId) }
-                            )
+                            ),
+                            secondaryAction = openContextMenu,
                         )
                     )
                 }
