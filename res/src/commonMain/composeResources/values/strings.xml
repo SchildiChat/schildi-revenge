@@ -893,12 +893,12 @@
     <string name="user_profile_failed">Failed to fetch user profile</string>
 
     <plurals name="n_mutual_rooms">
-        <item quantity="one">%1$d shared room</item>
-        <item quantity="other">%1$d shared rooms</item>
+        <item quantity="one">%1$d mutual room</item>
+        <item quantity="other">%1$d mutual rooms</item>
     </plurals>
     <plurals name="n_mutual_rooms_header">
-        <item quantity="one">%1$d shared room:</item>
-        <item quantity="other">%1$d shared rooms:</item>
+        <item quantity="one">%1$d mutual room:</item>
+        <item quantity="other">%1$d mutual rooms:</item>
     </plurals>
     <plurals name="mutual_direct_chats_header">
         <item quantity="one">Direct chat:</item>
